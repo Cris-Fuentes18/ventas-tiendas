@@ -61,6 +61,7 @@
 
   <div class="barra">
     <input id="buscar" type="search" placeholder="Buscar tienda…">
+    <select id="marca"></select>
     <select id="orden">
       <option value="nombre">Ordenar por nombre</option>
       <option value="totalDia">Mayor venta</option>
@@ -92,6 +93,21 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let datos = null;
 
+  // Marcas según cómo empieza el nombre de la tienda (prefijo + espacio).
+  // Para agregar o renombrar una marca, editar solo esta lista.
+  const MARCAS = [
+    { prefijo: 'ELE ', nombre: 'Elemental' },
+    { prefijo: 'PS ', nombre: 'Pollo Stop' },
+    { prefijo: 'BI ', nombre: 'BiMarca' },
+  ];
+  const MARCA_RESTO = 'Tarragona'; // tiendas que no calzan con ningún prefijo
+  const marcaDe = (nombre) =>
+    (MARCAS.find((m) => String(nombre).toUpperCase().startsWith(m.prefijo)) || { nombre: MARCA_RESTO }).nombre;
+
+  document.getElementById('marca').innerHTML = ['<option value="">Todas las marcas</option>']
+    .concat([...MARCAS.map((m) => m.nombre), MARCA_RESTO].map((n) => `<option value="${esc(n)}">${esc(n)}</option>`))
+    .join('');
+
   async function cargar() {
     try {
       const r = await fetch('api/ventas', { cache: 'no-store' });
@@ -103,7 +119,9 @@
   }
 
   function pintar() {
-    const tiendas = datos.tiendas || [];
+    // El filtro de marca afecta tanto a los totales como a la tabla
+    const marca = document.getElementById('marca').value;
+    const tiendas = (datos.tiendas || []).filter((t) => !marca || marcaDe(t.nombre) === marca);
     document.getElementById('demo').hidden = !datos.demo;
     document.getElementById('meta').textContent = datos.actualizado
       ? `Actualizado ${new Date(datos.actualizado).toLocaleString('es-CL')} · se consulta cada ${datos.intervaloMinutos} min${datos.enCurso ? ' · actualizando…' : ''}`
@@ -148,6 +166,7 @@
 
   document.getElementById('buscar').addEventListener('input', () => datos && pintar());
   document.getElementById('orden').addEventListener('change', () => datos && pintar());
+  document.getElementById('marca').addEventListener('change', () => datos && pintar());
   document.getElementById('recargar').addEventListener('click', cargar);
   cargar();
   setInterval(cargar, 60000);

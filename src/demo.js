@@ -1,8 +1,8 @@
 // Datos simulados para probar la interfaz sin conectarse a las tiendas (npm run demo)
-const NOMBRES = ['Providencia', 'Las Condes', 'Ñuñoa', 'Maipú', 'La Florida', 'Viña del Mar', 'Concepción',
-  'Antofagasta', 'Temuco', 'Puerto Montt', 'La Serena', 'Rancagua'];
+const NOMBRES = ['PASEO PROVIDENCIA', 'ARAUCO MAIPU', 'PORTAL ÑUÑOA', 'ELE MALL CURICO', 'ELE PASEO CHILOE',
+  'PS CURICO', 'PS PORTAL TEMUCO', 'BI LA PINTANA', 'TERMINAL TEMUCO', 'LIDER LA SERENA', 'EL LLANO', 'PASEO RANCAGUA'];
 
-const tiendasDemo = NOMBRES.map((n, i) => ({ id: `T${String(i + 1).padStart(3, '0')}`, nombre: `Tienda ${n}` }));
+const tiendasDemo = NOMBRES.map((n, i) => ({ id: `T${String(i + 1).padStart(3, '0')}`, nombre: n }));
 
 async function consultarDemo(tienda) {
   await new Promise((r) => setTimeout(r, 50 + Math.random() * 200));
