@@ -1,0 +1,85 @@
+# Ventas tiendas
+
+Interfaz web para que Operaciones revise la venta del día de cada tienda en cualquier momento.
+
+## Cómo funciona
+
+```
+ [Tiendas: SQL Server]  <-- consulta liviana cada N min --  [Recolector + web (este proyecto)]  <-- navegador --  Operaciones
+```
+
+- Un **recolector** se conecta a cada tienda cada `INTERVALO_MINUTOS` (5 por defecto) y ejecuta una consulta corta sobre `dbo.emitidos` (con `NOLOCK` y filtro por rango de fecha, para usar índices y no bloquear la caja).
+- El resultado se guarda en `data/ultimo.json`. La **página web solo lee ese resultado**: da igual cuántas personas la abran, las tiendas reciben una sola consulta por ciclo.
+- Si una tienda no responde, se muestra su último dato bueno del día marcado como "Sin conexión".
+
+### Lógica de la venta del día
+
+Por cada tienda se suman las ventas de **hoy** (sin anulados), considerando por cada PC (`num_pc`) solo su **Z más reciente**. Si ese Z ya tenía ventas ayer, todavía corresponde al cierre del día anterior (venta de madrugada) y no se cuenta. El Z no se muestra en la pantalla; solo se usa para el cálculo.
+
+## Requisitos
+
+- Node.js 18 o superior.
+- Un equipo (PC o servidor) **con acceso por red/VPN a todas las tiendas** por el puerto de SQL Server (1433 o el que uses).
+- Un usuario SQL de **solo lectura** sobre la tabla de ventas en cada tienda.
+
+## Instalación
+
+```bash
+git clone https://github.com/<organizacion>/ventas-tiendas.git
+cd ventas-tiendas
+npm install
+cp .env.example .env                              # en Windows: copy .env.example .env
+cp config/tiendas.example.json config/tiendas.json
+```
+
+1. Edita `.env`: credenciales SQL, nombres reales de columnas (`COL_FECHA`, `COL_TOTAL`, `COL_Z`) y, si corresponde, `FILTRO_EXTRA` para excluir anulados o notas de crédito.
+2. Edita `config/tiendas.json` con todas las tiendas. Campos por tienda:
+
+| Campo | Obligatorio | Descripción |
+|---|---|---|
+| `id` | sí | Código de la tienda |
+| `nombre` | sí | Nombre que se muestra |
+| `host` | sí | IP o nombre del servidor SQL de la tienda |
+| `puerto` | no | Si es distinto de `SQL_PUERTO` |
+| `instancia` | no | Instancia con nombre (ej: `SQLEXPRESS`) |
+| `base`, `usuario`, `clave` | no | Si son distintos de los de `.env` |
+| `activa` | no | `false` para no consultarla |
+
+> `.env` y `config/tiendas.json` están en `.gitignore`: **las claves e IPs no se suben a GitHub**.
+
+## Ejecutar
+
+```bash
+npm start        # modo real
+npm run demo     # datos simulados, para probar la pantalla sin conectarse a tiendas
+```
+
+Abrir `http://localhost:3000`. Si definiste `APP_USUARIO` y `APP_CLAVE`, el navegador pedirá usuario y clave.
+
+### Dejarlo corriendo siempre (Windows)
+
+Con [PM2](https://pm2.keymetrics.io/):
+
+```bash
+npm install -g pm2 pm2-windows-startup
+pm2 start src/server.js --name ventas-tiendas
+pm2 save
+pm2-startup install
+```
+
+Logs: `pm2 logs ventas-tiendas`.
+
+## Publicarlo para Operaciones
+
+El equipo donde corre debe tener la VPN a las tiendas. Para dar una URL pública sin abrir puertos del firewall, una opción es **Cloudflare Tunnel** (`cloudflared`) apuntando a `http://localhost:3000`. En ese caso deja siempre activo el login (`APP_USUARIO` / `APP_CLAVE`).
+
+## Estructura
+
+```
+src/config.js       Lee .env y config/tiendas.json
+src/consulta.js     SQL por tienda y cálculo Z del día / madrugada
+src/recolector.js   Consulta las tiendas en paralelo y guarda el resultado
+src/server.js       Servidor web + API /api/ventas
+src/demo.js         Datos simulados para npm run demo
+public/index.html   Pantalla de Operaciones
+```

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ventas del día por tienda</title>
+<style>
+  :root {
+    --fondo: #f4f5f7; --panel: #fff; --texto: #1d2129; --suave: #6b7280; --borde: #e3e5e9;
+    --ok: #1a7f4b; --error: #c0392b; --aviso: #b7791f; --acento: #1f4e8c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); }
+  header { background: var(--panel); border-bottom: 1px solid var(--borde); padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; }
+  h1 { font-size: 18px; margin: 0; }
+  .meta { font-size: 13px; color: var(--suave); }
+  .demo { background: #fff4d6; color: #7a5300; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-left: 8px; }
+  main { padding: 20px 24px; max-width: 1200px; margin: 0 auto; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 14px 16px; }
+  .kpi .etq { font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .val { font-size: 26px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 12px; color: var(--suave); margin-top: 2px; }
+  .barra { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .barra input, .barra select, .barra button { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); }
+  .barra input { flex: 1; min-width: 180px; }
+  .barra button { cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--borde); font-size: 14px; }
+  th { background: #f0f1f3; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--suave); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  .estado { font-size: 12px; font-weight: 600; }
+  .estado.ok { color: var(--ok); }
+  .estado.err { color: var(--error); }
+  .estado.viejo { color: var(--aviso); }
+  .detalle { font-size: 12px; color: var(--suave); }
+  .vacio { padding: 40px; text-align: center; color: var(--suave); }
+  @media (max-width: 720px) {
+    header, main { padding-left: 14px; padding-right: 14px; }
+    thead { display: none; }
+    table, tbody, tr, td { display: block; width: 100%; }
+    tr { border-bottom: 1px solid var(--borde); padding: 8px 0; }
+    td { border: none; padding: 3px 12px; text-align: left !important; }
+    td::before { content: attr(data-etq) ": "; color: var(--suave); font-size: 12px; }
+    td.nombre::before { content: ""; }
+    td.nombre { font-weight: 600; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ventas del día por tienda <span id="demo" class="demo" hidden>DEMO</span></h1>
+  <div class="meta" id="meta">Cargando…</div>
+</header>
+<main>
+  <section class="kpis">
+    <div class="kpi"><div class="etq">Venta del día</div><div class="val" id="kTotal">–</div><div class="sub" id="kDocs"></div></div>
+    <div class="kpi"><div class="etq">Tiendas</div><div class="val" id="kTiendas">–</div><div class="sub" id="kTiendasSub"></div></div>
+  </section>
+
+  <div class="barra">
+    <input id="buscar" type="search" placeholder="Buscar tienda…">
+    <select id="orden">
+      <option value="nombre">Ordenar por nombre</option>
+      <option value="totalDia">Mayor venta</option>
+      <option value="estado">Con error primero</option>
+    </select>
+    <button id="recargar" type="button">Actualizar</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Tienda</th>
+        <th class="num">Venta del día</th>
+        <th class="num">Docs</th>
+        <th>Última venta</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody id="filas"><tr><td colspan="5" class="vacio">Cargando…</td></tr></tbody>
+  </table>
+</main>
+
+<script>
+  const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+  const num = new Intl.NumberFormat('es-CL');
+  // Acepta "HH:MM:SS" (columna hora de la tienda) o una fecha ISO
+  const hora = (v) => !v ? '–' : /^\d{1,2}:\d{2}/.test(v) ? v.slice(0, 5)
+    : new Date(v).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let datos = null;
+
+  async function cargar() {
+    try {
+      const r = await fetch('api/ventas', { cache: 'no-store' });
+      datos = await r.json();
+      pintar();
+    } catch (e) {
+      document.getElementById('meta').textContent = 'No se pudo cargar la información (' + e.message + ')';
+    }
+  }
+
+  function pintar() {
+    const tiendas = datos.tiendas || [];
+    document.getElementById('demo').hidden = !datos.demo;
+    document.getElementById('meta').textContent = datos.actualizado
+      ? `Actualizado ${new Date(datos.actualizado).toLocaleString('es-CL')} · se consulta cada ${datos.intervaloMinutos} min${datos.enCurso ? ' · actualizando…' : ''}`
+      : 'Primera consulta en curso…';
+
+    const conDatos = tiendas.filter((t) => t.totalDia !== undefined);
+    const suma = (k) => conDatos.reduce((a, t) => a + (t[k] || 0), 0);
+    const errores = tiendas.filter((t) => !t.ok).length;
+    document.getElementById('kTotal').textContent = clp.format(suma('totalDia'));
+    document.getElementById('kDocs').textContent = `${num.format(suma('documentosDia'))} documentos`;
+    document.getElementById('kTiendas').textContent = `${tiendas.length - errores} / ${tiendas.length}`;
+    document.getElementById('kTiendasSub').textContent = errores ? `${errores} sin conexión en la última consulta` : 'Todas respondieron';
+
+    const filtro = document.getElementById('buscar').value.trim().toLowerCase();
+    const orden = document.getElementById('orden').value;
+    const lista = tiendas
+      .filter((t) => !filtro || `${t.nombre} ${t.id}`.toLowerCase().includes(filtro))
+      .sort((a, b) => {
+        if (orden === 'totalDia') return (b.totalDia || 0) - (a.totalDia || 0);
+        if (orden === 'estado') return (a.ok - b.ok) || a.nombre.localeCompare(b.nombre);
+        return a.nombre.localeCompare(b.nombre);
+      });
+
+    const tbody = document.getElementById('filas');
+    if (!lista.length) { tbody.innerHTML = '<tr><td colspan="5" class="vacio">Sin tiendas para mostrar</td></tr>'; return; }
+
+    tbody.innerHTML = lista.map((t) => {
+      const tiene = t.totalDia !== undefined;
+      let estado;
+      if (t.ok) estado = `<span class="estado ok">OK</span>`;
+      else if (t.desactualizado) estado = `<span class="estado viejo" title="${esc(t.error)}">Sin conexión · dato de las ${hora(t.consultadoOk || t.consultado)}</span>`;
+      else estado = `<span class="estado err" title="${esc(t.error)}">Sin conexión</span>`;
+      return `<tr>
+        <td class="nombre" data-etq="Tienda">${esc(t.nombre)} <span class="detalle">${esc(t.id)}</span></td>
+        <td class="num" data-etq="Venta del día"><strong>${tiene ? clp.format(t.totalDia) : '–'}</strong></td>
+        <td class="num" data-etq="Docs">${tiene ? num.format(t.documentosDia) : '–'}</td>
+        <td data-etq="Última venta">${tiene ? hora(t.ultimaVenta) : '–'}</td>
+        <td data-etq="Estado">${estado}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  document.getElementById('buscar').addEventListener('input', () => datos && pintar());
+  document.getElementById('orden').addEventListener('change', () => datos && pintar());
+  document.getElementById('recargar').addEventListener('click', cargar);
+  cargar();
+  setInterval(cargar, 60000);
+</script>
+</body>
+</html>
