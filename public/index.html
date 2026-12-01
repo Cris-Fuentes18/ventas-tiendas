@@ -5,34 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ventas del día por tienda</title>
 <style>
+  /* Paleta corporativa: fondo negro, acento rojo */
   :root {
-    --fondo: #f4f5f7; --panel: #fff; --texto: #1d2129; --suave: #6b7280; --borde: #e3e5e9;
-    --ok: #1a7f4b; --error: #c0392b; --aviso: #b7791f; --acento: #1f4e8c;
+    color-scheme: dark;
+    --fondo: #0b0b0c; --panel: #151517; --panel2: #1c1c1f; --texto: #ececee; --suave: #9b9ba3; --borde: #2a2a2f;
+    --rojo: #e11d2a; --rojo-claro: #ff4d57;
+    --ok: #3ecf6e; --aviso: #f0b429;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); }
-  header { background: var(--panel); border-bottom: 1px solid var(--borde); padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; }
-  h1 { font-size: 18px; margin: 0; }
+  header { background: #000; border-bottom: 3px solid var(--rojo); padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; }
+  h1 { font-size: 19px; margin: 0; color: var(--rojo); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
   .meta { font-size: 13px; color: var(--suave); }
-  .demo { background: #fff4d6; color: #7a5300; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-left: 8px; }
-  main { padding: 20px 24px; max-width: 1200px; margin: 0 auto; }
+  .demo { background: var(--aviso); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px; letter-spacing: .04em; vertical-align: middle; }
+  main { padding: 22px 24px; max-width: 1200px; margin: 0 auto; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .kpi { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 14px 16px; }
-  .kpi .etq { font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; }
-  .kpi .val { font-size: 26px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi { background: var(--panel); border: 1px solid var(--borde); border-left: 4px solid var(--rojo); border-radius: 6px; padding: 14px 16px; }
+  .kpi .etq { font-size: 12px; color: var(--rojo-claro); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .kpi .val { font-size: 28px; font-weight: 700; margin-top: 4px; color: var(--rojo); font-variant-numeric: tabular-nums; }
   .kpi .sub { font-size: 12px; color: var(--suave); margin-top: 2px; }
   .barra { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .barra input, .barra select, .barra button { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); }
+  .barra input, .barra select, .barra button { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto); }
+  .barra input::placeholder { color: var(--suave); }
+  .barra input:focus, .barra select:focus, .barra button:focus { outline: 2px solid var(--rojo); outline-offset: 1px; }
   .barra input { flex: 1; min-width: 180px; }
-  .barra button { cursor: pointer; }
-  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; }
+  .barra button { cursor: pointer; background: var(--rojo); border-color: var(--rojo); color: #fff; font-weight: 600; }
+  .barra button:hover { background: var(--rojo-claro); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; }
   th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--borde); font-size: 14px; }
-  th { background: #f0f1f3; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--suave); font-weight: 600; }
+  th { background: var(--panel2); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--rojo-claro); font-weight: 700; border-bottom: 2px solid var(--rojo); }
+  tbody tr:hover td { background: var(--panel2); }
+  td strong { color: var(--rojo-claro); }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   tr:last-child td { border-bottom: none; }
   .estado { font-size: 12px; font-weight: 600; }
   .estado.ok { color: var(--ok); }
-  .estado.err { color: var(--error); }
+  .estado.err { background: var(--rojo); color: #fff; padding: 2px 8px; border-radius: 4px; }
   .estado.viejo { color: var(--aviso); }
   .detalle { font-size: 12px; color: var(--suave); }
   .vacio { padding: 40px; text-align: center; color: var(--suave); }
@@ -44,7 +52,7 @@
     td { border: none; padding: 3px 12px; text-align: left !important; }
     td::before { content: attr(data-etq) ": "; color: var(--suave); font-size: 12px; }
     td.nombre::before { content: ""; }
-    td.nombre { font-weight: 600; }
+    td.nombre { font-weight: 600; color: var(--rojo-claro); }
   }
 </style>
 </head>
