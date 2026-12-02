@@ -26,7 +26,7 @@ Se calculan según la columna `mesa` (`COL_MESA` en `.env`):
 | Kiosko | 500 a 599 |
 | Caja presencial | todas las demás |
 
-Los rangos están en la lista `CANALES` al inicio de `src/consulta.js`. En la página se marcan uno o más canales (ej: Caja presencial + Delivery) y los totales suman solo los marcados.
+Los rangos están en la lista `CANALES` al inicio de `src/consulta.js`. En la página, el filtro "Canales" es un desplegable estilo Excel: se marcan uno o más canales (ej: Caja presencial + Delivery) y los totales suman solo los marcados.
 
 ## Requisitos
 

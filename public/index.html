@@ -29,11 +29,20 @@
   .barra input::placeholder { color: var(--suave); }
   .barra input[type="search"]:focus, .barra select:focus, .barra button:focus { outline: 2px solid var(--rojo); outline-offset: 1px; }
   .barra input[type="search"] { flex: 1; min-width: 180px; }
-  .canales { display: flex; border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; }
-  .canales label { display: flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; user-select: none; color: var(--suave); background: var(--panel); border-right: 1px solid var(--borde); }
-  .canales label:last-child { border-right: none; }
-  .canales input { accent-color: var(--rojo); margin: 0; }
-  .canales label:has(input:checked) { color: #fff; background: var(--panel2); }
+  /* Filtro desplegable estilo Excel */
+  .multi { position: relative; }
+  .multi-btn { min-width: 210px; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto); cursor: pointer; }
+  .barra .multi-btn { background: var(--panel); border-color: var(--borde); color: var(--texto); font-weight: 400; }
+  .barra .multi-btn:hover { background: var(--panel2); }
+  .multi-btn:focus { outline: 2px solid var(--rojo); outline-offset: 1px; }
+  .multi-btn .flecha { color: var(--suave); font-size: 11px; }
+  .multi-panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 10; min-width: 100%; background: var(--panel); border: 1px solid var(--borde);
+    border-radius: 6px; padding: 6px 0; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+  .multi-panel label { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 14px; cursor: pointer; user-select: none; white-space: nowrap; }
+  .multi-panel label:hover { background: var(--panel2); }
+  .multi-panel label.todos { border-bottom: 1px solid var(--borde); margin-bottom: 4px; padding-bottom: 8px; }
+  .multi-panel input { accent-color: var(--rojo); margin: 0; }
   .barra button { cursor: pointer; background: var(--rojo); border-color: var(--rojo); color: #fff; font-weight: 600; }
   .barra button:hover { background: var(--rojo-claro); }
   table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; }
@@ -75,10 +84,16 @@
   <div class="barra">
     <input id="buscar" type="search" placeholder="Buscar tienda…">
     <select id="marca"></select>
-    <div id="canal" class="canales" role="group" aria-label="Canales">
-      <label><input type="checkbox" value="presencial" checked> Caja presencial</label>
-      <label><input type="checkbox" value="kiosko" checked> Kiosko</label>
-      <label><input type="checkbox" value="delivery" checked> Delivery</label>
+    <div id="canal" class="multi">
+      <button type="button" class="multi-btn" aria-haspopup="true" aria-expanded="false">
+        <span class="texto">Canales: Todos</span><span class="flecha">▼</span>
+      </button>
+      <div class="multi-panel" hidden>
+        <label class="todos"><input type="checkbox" class="sel-todo" checked> (Seleccionar todo)</label>
+        <label><input type="checkbox" class="op" value="presencial" checked> Caja presencial</label>
+        <label><input type="checkbox" class="op" value="kiosko" checked> Kiosko</label>
+        <label><input type="checkbox" class="op" value="delivery" checked> Delivery</label>
+      </div>
     </div>
     <select id="orden">
       <option value="nombre">Ordenar por nombre</option>
@@ -136,7 +151,7 @@
     }
   }
 
-  const casillasCanal = [...document.querySelectorAll('#canal input')];
+  const casillasCanal = [...document.querySelectorAll('#canal input.op')];
 
   // Canales marcados; null = todos (no hace falta sumar por canal)
   function canalesElegidos() {
@@ -157,7 +172,9 @@
 
   function pintar() {
     const canal = canalesElegidos();
-    const nombreCanal = canal && casillasCanal.filter((c) => c.checked).map((c) => c.parentElement.textContent.trim()).join(' + ');
+    const nombreCanal = canal && (canal.length
+      ? casillasCanal.filter((c) => c.checked).map((c) => c.parentElement.textContent.trim()).join(' + ')
+      : 'ningún canal');
     // El filtro de marca afecta tanto a los totales como a la tabla
     const marca = document.getElementById('marca').value;
     const tiendas = (datos.tiendas || []).filter((t) => !marca || marcaDe(t.nombre) === marca);
@@ -208,11 +225,27 @@
   document.getElementById('buscar').addEventListener('input', () => datos && pintar());
   document.getElementById('orden').addEventListener('change', () => datos && pintar());
   document.getElementById('marca').addEventListener('change', () => datos && pintar());
-  // Debe quedar al menos un canal marcado
-  casillasCanal.forEach((c) => c.addEventListener('change', () => {
-    if (!casillasCanal.some((x) => x.checked)) c.checked = true;
+  // Filtro de canales desplegable, como el de Excel
+  const multi = document.getElementById('canal');
+  const btnCanal = multi.querySelector('.multi-btn');
+  const panelCanal = multi.querySelector('.multi-panel');
+  const selTodo = multi.querySelector('.sel-todo');
+
+  function actualizarFiltroCanal() {
+    const marcados = casillasCanal.filter((c) => c.checked);
+    selTodo.checked = marcados.length === casillasCanal.length;
+    selTodo.indeterminate = marcados.length > 0 && !selTodo.checked;
+    multi.querySelector('.texto').textContent = selTodo.checked ? 'Canales: Todos'
+      : marcados.length ? 'Canales: ' + marcados.map((c) => c.parentElement.textContent.trim()).join(' + ')
+      : 'Canales: Ninguno';
     if (datos) pintar();
-  }));
+  }
+  const abrirPanel = (abrir) => { panelCanal.hidden = !abrir; btnCanal.setAttribute('aria-expanded', abrir); };
+  btnCanal.addEventListener('click', () => abrirPanel(panelCanal.hidden));
+  document.addEventListener('click', (e) => { if (!multi.contains(e.target)) abrirPanel(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') abrirPanel(false); });
+  selTodo.addEventListener('change', () => { casillasCanal.forEach((c) => (c.checked = selTodo.checked)); actualizarFiltroCanal(); });
+  casillasCanal.forEach((c) => c.addEventListener('change', actualizarFiltroCanal));
   document.getElementById('recargar').addEventListener('click', cargar);
   cargar();
   setInterval(cargar, 60000);
