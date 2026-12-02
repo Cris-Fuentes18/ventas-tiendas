@@ -5,17 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ventas del día por tienda</title>
 <style>
+  /* Tipografía: Barlow (texto) y Grota Sans (títulos y cifras).
+     Barlow viene incluida en public/fonts (licencia OFL).
+     Grota Sans es comercial: si la empresa tiene la licencia, copiar los archivos a public/fonts
+     con los nombres grota-sans-regular.woff2 y grota-sans-bold.woff2. Si no están, se usa Barlow. */
+  @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("fonts/barlow-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 700; font-display: swap; src: url("fonts/barlow-latin-700-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Grota Sans"; font-weight: 400; font-display: swap; src: local("Grota Sans"), local("GrotaSans-Regular"), url("fonts/grota-sans-regular.woff2") format("woff2"); }
+  @font-face { font-family: "Grota Sans"; font-weight: 700; font-display: swap; src: local("Grota Sans Bold"), local("GrotaSans-Bold"), url("fonts/grota-sans-bold.woff2") format("woff2"); }
+
   /* Paleta corporativa: fondo negro, acento rojo */
   :root {
     color-scheme: dark;
     --fondo: #0b0b0c; --panel: #151517; --panel2: #1c1c1f; --texto: #ececee; --suave: #9b9ba3; --borde: #2a2a2f;
     --rojo: #e11d2a; --rojo-claro: #ff4d57;
     --ok: #3ecf6e; --aviso: #f0b429;
+    --fuente-texto: "Barlow", "Segoe UI", Roboto, sans-serif;
+    --fuente-titulos: "Grota Sans", "Barlow", "Segoe UI", sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); }
+  body { margin: 0; font-family: var(--fuente-texto); background: var(--fondo); color: var(--texto); }
   header { background: #000; border-bottom: 3px solid var(--rojo); padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; }
   h1 { font-size: 19px; margin: 0; color: var(--rojo); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+  h1, .kpi .etq, .kpi .val, th { font-family: var(--fuente-titulos); }
   .meta { font-size: 13px; color: var(--suave); }
   .demo { background: var(--aviso); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px; letter-spacing: .04em; vertical-align: middle; }
   main { padding: 22px 24px; max-width: 1200px; margin: 0 auto; }
