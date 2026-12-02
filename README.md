@@ -106,4 +106,6 @@ src/central.js      Consulta los servidores centrales (mes y año anterior) una 
 src/server.js       Servidor web + API /api/ventas
 src/demo.js         Datos simulados para npm run demo
 public/index.html   Pantalla de Operaciones
+public/img/logos/   Logos de las marcas con fondo transparente (versión normal y "-oscuro" para fondo negro)
+public/fonts/       Tipografía Barlow (OFL); aquí se agregan los archivos de Grota Sans si se tiene la licencia
 ```

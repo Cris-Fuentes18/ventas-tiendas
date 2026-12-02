@@ -16,83 +16,127 @@
   @font-face { font-family: "Grota Sans"; font-weight: 400; font-display: swap; src: local("Grota Sans"), local("GrotaSans-Regular"), url("fonts/grota-sans-regular.woff2") format("woff2"); }
   @font-face { font-family: "Grota Sans"; font-weight: 700; font-display: swap; src: local("Grota Sans Bold"), local("GrotaSans-Bold"), url("fonts/grota-sans-bold.woff2") format("woff2"); }
 
-  /* Paleta corporativa: fondo negro, acento rojo */
+  /* Paleta neutral (grafito) que deja el color a cada marca */
   :root {
     color-scheme: dark;
-    --fondo: #0b0b0c; --panel: #151517; --panel2: #1c1c1f; --texto: #ececee; --suave: #9b9ba3; --borde: #2a2a2f;
-    --rojo: #e11d2a; --rojo-claro: #ff4d57;
-    --ok: #3ecf6e; --aviso: #f0b429;
+    --fondo: #0f1115; --panel: #171a20; --panel2: #1f232b; --borde: #2a2f38;
+    --texto: #f1f2f4; --suave: #9aa1ac; --tenue: #6b7280;
+    --acento: #e6e8ec;            /* botones y foco: gris claro neutro */
+    --sube: #4ade80; --baja: #f87171; --aviso: #fbbf24; --error: #dc2626;
+    /* Colores de marca (tomados de los logos) */
+    --tarragona: #fa374b; --elemental: #f19c38; --pollostop: #fdc135; --bimarca: #a0a6b1;
     --fuente-texto: "Barlow", "Segoe UI", Roboto, sans-serif;
     --fuente-titulos: "Grota Sans", "Barlow", "Segoe UI", sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: var(--fuente-texto); background: var(--fondo); color: var(--texto); }
-  header { background: #000; border-bottom: 3px solid var(--rojo); padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; }
-  h1 { font-size: 19px; margin: 0; color: var(--rojo); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
-  h1, .kpi .etq, .kpi .val, th { font-family: var(--fuente-titulos); }
-  .meta { font-size: 13px; color: var(--suave); }
+  body { margin: 0; font-family: var(--fuente-texto); background: var(--fondo); color: var(--texto); min-height: 100vh; display: flex; flex-direction: column; }
+  h1, .kpi .etq, .kpi .val, .marca-card .val, th { font-family: var(--fuente-titulos); }
+
+  /* Encabezado con franja de colores de las tres marcas */
+  header { background: #0b0c0f; position: relative; padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
+  header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+    background: linear-gradient(90deg, var(--tarragona) 0 33.3%, var(--elemental) 33.3% 66.6%, var(--pollostop) 66.6% 100%); }
+  h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: .02em; }
+  .subtitulo { font-size: 13px; color: var(--suave); margin-top: 2px; }
   .demo { background: var(--aviso); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px; letter-spacing: .04em; vertical-align: middle; }
-  main { padding: 22px 24px; max-width: 1200px; margin: 0 auto; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .kpi { background: var(--panel); border: 1px solid var(--borde); border-left: 4px solid var(--rojo); border-radius: 6px; padding: 14px 16px; }
-  .kpi .etq { font-size: 12px; color: var(--rojo-claro); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
-  .kpi .val { font-size: 28px; font-weight: 700; margin-top: 4px; color: var(--rojo); font-variant-numeric: tabular-nums; }
-  .kpi .sub { font-size: 12px; color: var(--suave); margin-top: 2px; }
-  .barra { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .barra input[type="search"], .barra select, .barra button { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto); }
-  .barra input::placeholder { color: var(--suave); }
-  .barra input[type="search"]:focus, .barra select:focus, .barra button:focus { outline: 2px solid var(--rojo); outline-offset: 1px; }
+  .estado-conexion { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--suave); }
+  .punto { width: 9px; height: 9px; border-radius: 50%; background: var(--tenue); flex: none; }
+  .punto.ok { background: var(--sube); box-shadow: 0 0 0 3px rgba(74, 222, 128, .15); }
+  .punto.atraso { background: var(--aviso); box-shadow: 0 0 0 3px rgba(251, 191, 36, .15); }
+  .punto.error { background: var(--baja); }
+
+  main { padding: 22px 24px; max-width: 1240px; width: 100%; margin: 0 auto; flex: 1; }
+
+  /* Resumen por marca */
+  .marcas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .marca-card { background: var(--panel); border: 1px solid var(--borde); border-top: 3px solid var(--color, var(--borde)); border-radius: 8px;
+    padding: 12px 16px; display: flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .marca-card:hover { background: var(--panel2); }
+  .marca-card.activa { border-color: var(--color); box-shadow: inset 0 0 0 1px var(--color); background: var(--panel2); }
+  .marca-card:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .marca-logo { width: 84px; height: 52px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .marca-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .marca-logo .texto-logo { font-family: var(--fuente-titulos); font-weight: 700; font-size: 18px; color: var(--color); }
+  .marca-card .val { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .marca-card .sub { font-size: 12px; color: var(--suave); margin-top: 2px; }
+
+  /* Indicadores generales */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 14px 16px; }
+  .kpi .etq { font-size: 12px; color: var(--suave); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; }
+  .kpi .val { font-size: 29px; font-weight: 700; margin-top: 4px; color: var(--texto); font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 12.5px; color: var(--suave); margin-top: 3px; }
+
+  /* Barra de filtros */
+  .barra { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .barra input[type="search"], .barra select, .barra button, .multi-btn { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto); }
+  .barra input::placeholder { color: var(--tenue); }
+  .barra input[type="search"]:focus, .barra select:focus, .barra button:focus-visible, .multi-btn:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
   .barra input[type="search"] { flex: 1; min-width: 180px; }
+  #recargar { cursor: pointer; background: var(--acento); border-color: var(--acento); color: #111; font-weight: 600; }
+  #recargar:hover { background: #fff; }
   /* Filtro desplegable estilo Excel */
   .multi { position: relative; }
-  .multi-btn { min-width: 210px; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto); cursor: pointer; }
-  .barra .multi-btn { background: var(--panel); border-color: var(--borde); color: var(--texto); font-weight: 400; }
-  .barra .multi-btn:hover { background: var(--panel2); }
-  .multi-btn:focus { outline: 2px solid var(--rojo); outline-offset: 1px; }
+  .multi-btn { min-width: 210px; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
+  .multi-btn:hover { background: var(--panel2); }
   .multi-btn .flecha { color: var(--suave); font-size: 11px; }
-  .multi-panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 10; min-width: 100%; background: var(--panel); border: 1px solid var(--borde);
+  .multi-panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 100%; background: var(--panel); border: 1px solid var(--borde);
     border-radius: 6px; padding: 6px 0; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
   .multi-panel label { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 14px; cursor: pointer; user-select: none; white-space: nowrap; }
   .multi-panel label:hover { background: var(--panel2); }
   .multi-panel label.todos { border-bottom: 1px solid var(--borde); margin-bottom: 4px; padding-bottom: 8px; }
-  .multi-panel input { accent-color: var(--rojo); margin: 0; }
-  .barra button { cursor: pointer; background: var(--rojo); border-color: var(--rojo); color: #fff; font-weight: 600; }
-  .barra button:hover { background: var(--rojo-claro); }
-  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; }
-  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--borde); font-size: 14px; }
-  th { background: var(--panel2); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--rojo-claro); font-weight: 700; border-bottom: 2px solid var(--rojo); }
+  .multi-panel input { accent-color: var(--acento); margin: 0; }
+
+  /* Tabla con encabezado fijo al hacer scroll */
+  .tabla { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--borde); font-size: 15px; }
+  th { position: sticky; top: 0; z-index: 5; background: var(--panel2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); font-weight: 700; }
+  th:first-child { border-top-left-radius: 8px; }
+  th:last-child { border-top-right-radius: 8px; }
   tbody tr:hover td { background: var(--panel2); }
-  td strong { color: var(--rojo-claro); }
+  tbody tr:last-child td { border-bottom: none; }
+  td strong { color: var(--texto); font-weight: 700; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  tr:last-child td { border-bottom: none; }
+  .punto-marca { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; background: var(--color); }
   .estado { font-size: 12px; font-weight: 600; }
-  .estado.ok { color: var(--ok); }
-  .estado.err { background: var(--rojo); color: #fff; padding: 2px 8px; border-radius: 4px; }
+  .estado.ok { color: var(--sube); }
+  .estado.err { background: var(--error); color: #fff; padding: 2px 8px; border-radius: 4px; }
   .estado.viejo { color: var(--aviso); }
-  .detalle { font-size: 12px; color: var(--suave); }
-  .var { font-size: 12px; font-weight: 600; margin-left: 4px; }
-  .var.sube { color: var(--ok); }
-  .var.baja { color: var(--rojo-claro); }
+  .detalle { font-size: 12px; color: var(--tenue); }
+  .var { font-size: 12.5px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+  .var.sube { color: var(--sube); }
+  .var.baja { color: var(--baja); }
   .vacio { padding: 40px; text-align: center; color: var(--suave); }
+
+  footer { border-top: 1px solid var(--borde); padding: 14px 24px; font-size: 12px; color: var(--tenue); display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; }
+
   @media (max-width: 720px) {
-    header, main { padding-left: 14px; padding-right: 14px; }
+    header, main, footer { padding-left: 14px; padding-right: 14px; }
+    .tabla { background: transparent; border: none; }
     thead { display: none; }
     table, tbody, tr, td { display: block; width: 100%; }
-    tr { border-bottom: 1px solid var(--borde); padding: 8px 0; }
+    tr { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 8px 0; margin-bottom: 8px; }
     td { border: none; padding: 3px 12px; text-align: left !important; }
     td::before { content: attr(data-etq) ": "; color: var(--suave); font-size: 12px; }
     td.nombre::before { content: ""; }
-    td.nombre { font-weight: 600; color: var(--rojo-claro); }
+    td.nombre { font-weight: 600; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>Ventas del día por tienda <span id="demo" class="demo" hidden>DEMO</span></h1>
-  <div class="meta" id="meta">Cargando…</div>
+  <div>
+    <h1>Ventas del día por tienda <span id="demo" class="demo" hidden>DEMO</span></h1>
+    <div class="subtitulo">Tarragona · Elemental · Pollo Stop · BiMarca</div>
+  </div>
+  <div class="estado-conexion"><span class="punto" id="punto"></span><span id="meta">Cargando…</span></div>
 </header>
+
 <main>
+  <!-- Resumen por marca: al hacer clic se filtra la tabla por esa marca -->
+  <section class="marcas" id="marcas"></section>
+
   <section class="kpis">
     <div class="kpi"><div class="etq" id="kTitulo">Venta del día</div><div class="val" id="kTotal">–</div><div class="sub" id="kDocs"></div></div>
     <div class="kpi"><div class="etq">Venta del mes</div><div class="val" id="kMes">–</div><div class="sub" id="kMesSub"></div></div>
@@ -122,44 +166,54 @@
     <button id="recargar" type="button">Actualizar</button>
   </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Tienda</th>
-        <th class="num">Venta del día</th>
-        <th class="num">Docs</th>
-        <th class="num">Mismo día año ant.</th>
-        <th class="num">Venta del mes</th>
-        <th>Última venta</th>
-        <th>Estado</th>
-      </tr>
-    </thead>
-    <tbody id="filas"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
-  </table>
+  <div class="tabla">
+    <table>
+      <thead>
+        <tr>
+          <th>Tienda</th>
+          <th class="num">Venta del día</th>
+          <th class="num">Docs</th>
+          <th class="num">Mismo día año ant.</th>
+          <th class="num">Venta del mes</th>
+          <th>Última venta</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody id="filas"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+    </table>
+  </div>
 </main>
+
+<footer>
+  <span>Fuente: POS de cada tienda (cada <span id="pieIntervalo">5</span> min) y servidores centrales (una vez al día)</span>
+  <span>Ventas Tiendas · v1.1</span>
+</footer>
 
 <script>
   const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
   const num = new Intl.NumberFormat('es-CL');
+  const pct = new Intl.NumberFormat('es-CL', { style: 'percent', maximumFractionDigits: 1 });
   // Acepta "HH:MM:SS" (columna hora de la tienda) o una fecha ISO
   const hora = (v) => !v ? '–' : /^\d{1,2}:\d{2}/.test(v) ? v.slice(0, 5)
     : new Date(v).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fechaCorta = (iso) => new Date(iso + 'T12:00').toLocaleDateString('es-CL', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
   let datos = null;
 
   // Marcas según cómo empieza el nombre de la tienda (prefijo + espacio).
   // Para agregar o renombrar una marca, editar solo esta lista.
   const MARCAS = [
-    { prefijo: 'ELE ', nombre: 'Elemental' },
-    { prefijo: 'PS ', nombre: 'Pollo Stop' },
-    { prefijo: 'BI ', nombre: 'BiMarca' },
+    { prefijo: 'ELE ', nombre: 'Elemental', color: 'var(--elemental)', logo: 'img/logos/elemental-oscuro.png' },
+    { prefijo: 'PS ', nombre: 'Pollo Stop', color: 'var(--pollostop)', logo: 'img/logos/pollo-stop-oscuro.png' },
+    { prefijo: 'BI ', nombre: 'BiMarca', color: 'var(--bimarca)', logo: null },
   ];
-  const MARCA_RESTO = 'Tarragona'; // tiendas que no calzan con ningún prefijo
-  const marcaDe = (nombre) =>
-    (MARCAS.find((m) => String(nombre).toUpperCase().startsWith(m.prefijo)) || { nombre: MARCA_RESTO }).nombre;
+  const MARCA_RESTO = { nombre: 'Tarragona', color: 'var(--tarragona)', logo: 'img/logos/tarragona-oscuro.png' }; // tiendas sin prefijo
+  const TODAS_MARCAS = [MARCA_RESTO, ...MARCAS];
+  const marcaObj = (nombre) => MARCAS.find((m) => String(nombre).toUpperCase().startsWith(m.prefijo)) || MARCA_RESTO;
+  const marcaDe = (nombre) => marcaObj(nombre).nombre;
 
   document.getElementById('marca').innerHTML = ['<option value="">Todas las marcas</option>']
-    .concat([...MARCAS.map((m) => m.nombre), MARCA_RESTO].map((n) => `<option value="${esc(n)}">${esc(n)}</option>`))
+    .concat(TODAS_MARCAS.map((m) => `<option value="${esc(m.nombre)}">${esc(m.nombre)}</option>`))
     .join('');
 
   async function cargar() {
@@ -168,18 +222,17 @@
       datos = await r.json();
       pintar();
     } catch (e) {
+      document.getElementById('punto').className = 'punto error';
       document.getElementById('meta').textContent = 'No se pudo cargar la información (' + e.message + ')';
     }
   }
 
-  const pct = new Intl.NumberFormat('es-CL', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
-  // Variación de hoy contra el año anterior (ambos con todos los canales)
+  // Variación con flecha ▲ / ▼ (hoy contra año anterior, ambos con todos los canales)
   function variacion(hoy, aa) {
     if (!aa) return '';
     const v = hoy / aa - 1;
-    return `<span class="var ${v >= 0 ? 'sube' : 'baja'}">${pct.format(v)}</span>`;
+    return `<span class="var ${v >= 0 ? 'sube' : 'baja'}">${v >= 0 ? '▲' : '▼'} ${pct.format(Math.abs(v))}</span>`;
   }
-  const fechaCorta = (iso) => new Date(iso + 'T12:00').toLocaleDateString('es-CL', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 
   const casillasCanal = [...document.querySelectorAll('#canal input.op')];
 
@@ -200,6 +253,38 @@
     }), { total: 0, documentos: 0 });
   }
 
+  // Indicador de conexión: verde si la última consulta es reciente, ámbar si está atrasada
+  function pintarConexion() {
+    const punto = document.getElementById('punto');
+    const meta = document.getElementById('meta');
+    document.getElementById('pieIntervalo').textContent = datos.intervaloMinutos;
+    if (!datos.actualizado) { punto.className = 'punto'; meta.textContent = 'Primera consulta en curso…'; return; }
+    const minutos = (Date.now() - new Date(datos.actualizado)) / 60000;
+    const atrasado = minutos > datos.intervaloMinutos * 2 + 1;
+    punto.className = 'punto ' + (atrasado ? 'atraso' : 'ok');
+    meta.textContent = `${atrasado ? 'Datos atrasados' : 'En línea'} · actualizado ${hora(datos.actualizado)}${datos.enCurso ? ' · actualizando…' : ''}`;
+  }
+
+  // Tarjetas por marca (respetan el filtro de canal; la variación usa todos los canales)
+  function pintarMarcas(canal) {
+    const marcaSel = document.getElementById('marca').value;
+    const todas = datos.tiendas || [];
+    document.getElementById('marcas').innerHTML = TODAS_MARCAS.map((m) => {
+      const ts = todas.filter((t) => marcaDe(t.nombre) === m.nombre);
+      if (!ts.length) return '';
+      const venta = ts.map((t) => ventaDe(t, canal)).filter(Boolean).reduce((a, v) => a + v.total, 0);
+      const comparables = ts.filter((t) => t.totalDia !== undefined && t.diaAA !== undefined);
+      const hoyC = comparables.reduce((a, t) => a + t.totalDia, 0);
+      const aaC = comparables.reduce((a, t) => a + t.diaAA, 0);
+      const logo = m.logo ? `<img src="${m.logo}" alt="${esc(m.nombre)}">` : `<span class="texto-logo">${esc(m.nombre)}</span>`;
+      return `<button type="button" class="marca-card${marcaSel === m.nombre ? ' activa' : ''}" style="--color:${m.color}" data-marca="${esc(m.nombre)}" title="Filtrar por ${esc(m.nombre)}">
+        <span class="marca-logo">${logo}</span>
+        <span><div class="val">${clp.format(venta)}</div>
+        <div class="sub">${ts.length} ${ts.length === 1 ? 'tienda' : 'tiendas'}${aaC ? ' · vs año ant.' + variacion(hoyC, aaC) : ''}</div></span>
+      </button>`;
+    }).join('');
+  }
+
   function pintar() {
     const canal = canalesElegidos();
     const nombreCanal = canal && (canal.length
@@ -209,9 +294,8 @@
     const marca = document.getElementById('marca').value;
     const tiendas = (datos.tiendas || []).filter((t) => !marca || marcaDe(t.nombre) === marca);
     document.getElementById('demo').hidden = !datos.demo;
-    document.getElementById('meta').textContent = datos.actualizado
-      ? `Actualizado ${new Date(datos.actualizado).toLocaleString('es-CL')} · se consulta cada ${datos.intervaloMinutos} min${datos.enCurso ? ' · actualizando…' : ''}`
-      : 'Primera consulta en curso…';
+    pintarConexion();
+    pintarMarcas(canal);
 
     const ventas = tiendas.map((t) => ventaDe(t, canal)).filter(Boolean);
     const suma = (k) => ventas.reduce((a, v) => a + (v[k] || 0), 0);
@@ -232,7 +316,7 @@
       document.getElementById('kMes').textContent = clp.format(mes);
       document.getElementById('kMesSub').textContent = `Desde el día 1, incluye hoy${notaCanal}`;
       document.getElementById('kAA').textContent = clp.format(aa);
-      document.getElementById('kAASub').innerHTML = `${esc(fechaCorta(central.fechaAA))} · día completo · hoy vs año ant. ${variacion(hoyComparable, aaComparable) || '–'}${notaCanal}`;
+      document.getElementById('kAASub').innerHTML = `${esc(fechaCorta(central.fechaAA))} · día completo · hoy ${variacion(hoyComparable, aaComparable) || '–'}${notaCanal}`;
     } else {
       ['kMes', 'kAA'].forEach((id) => (document.getElementById(id).textContent = '–'));
       const msg = central?.enCurso ? 'Consultando servidor central…' : 'Sin datos del servidor central';
@@ -263,7 +347,7 @@
       else if (t.desactualizado) estado = `<span class="estado viejo" title="${esc(t.error)}">Sin conexión · dato de las ${hora(t.consultadoOk || t.consultado)}</span>`;
       else estado = `<span class="estado err" title="${esc(t.error)}">Sin conexión</span>`;
       return `<tr>
-        <td class="nombre" data-etq="Tienda">${esc(t.nombre)} <span class="detalle">${esc(t.id)}</span></td>
+        <td class="nombre" data-etq="Tienda"><span class="punto-marca" style="--color:${marcaObj(t.nombre).color}" title="${esc(marcaDe(t.nombre))}"></span>${esc(t.nombre)} <span class="detalle">${esc(t.id)}</span></td>
         <td class="num" data-etq="Venta del día"><strong>${tiene ? clp.format(v.total) : '–'}</strong></td>
         <td class="num" data-etq="Docs">${tiene ? num.format(v.documentos) : '–'}</td>
         <td class="num" data-etq="Mismo día año ant.">${t.diaAA !== undefined ? clp.format(t.diaAA) + (t.totalDia !== undefined ? variacion(t.totalDia, t.diaAA) : '') : '–'}</td>
@@ -277,6 +361,14 @@
   document.getElementById('buscar').addEventListener('input', () => datos && pintar());
   document.getElementById('orden').addEventListener('change', () => datos && pintar());
   document.getElementById('marca').addEventListener('change', () => datos && pintar());
+  // Clic en una tarjeta de marca: filtra por esa marca (otro clic quita el filtro)
+  document.getElementById('marcas').addEventListener('click', (e) => {
+    const card = e.target.closest('.marca-card');
+    if (!card) return;
+    const sel = document.getElementById('marca');
+    sel.value = sel.value === card.dataset.marca ? '' : card.dataset.marca;
+    if (datos) pintar();
+  });
   // Filtro de canales desplegable, como el de Excel
   const multi = document.getElementById('canal');
   const btnCanal = multi.querySelector('.multi-btn');
@@ -301,6 +393,7 @@
   document.getElementById('recargar').addEventListener('click', cargar);
   cargar();
   setInterval(cargar, 60000);
+  setInterval(() => datos && pintarConexion(), 30000);
 </script>
 </body>
 </html>
