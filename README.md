@@ -16,6 +16,18 @@ Interfaz web para que Operaciones revise la venta del día de cada tienda en cua
 
 Por cada tienda se suman las ventas de **hoy** (sin anulados), considerando por cada PC (`num_pc`) solo su **Z más reciente**. Si ese Z ya tenía ventas ayer, todavía corresponde al cierre del día anterior (venta de madrugada) y no se cuenta. El Z no se muestra en la pantalla; solo se usa para el cálculo.
 
+### Canales de venta
+
+Se calculan según la columna `mesa` (`COL_MESA` en `.env`):
+
+| Canal | Mesas |
+|---|---|
+| Delivery | 700 a 799 |
+| Kiosko | 500 a 599 |
+| Caja presencial | todas las demás |
+
+Los rangos están en la lista `CANALES` al inicio de `src/consulta.js`. En la página se elige el canal con el selector junto al de marca.
+
 ## Requisitos
 
 - Node.js 18 o superior.

@@ -1,5 +1,12 @@
 const { config } = require('./config');
 
+// Canales de venta según el número de mesa. "Caja presencial" es todo lo que no calza en otro rango.
+const CANALES = [
+  { clave: 'delivery', desde: 700, hasta: 799 },
+  { clave: 'kiosko', desde: 500, hasta: 599 },
+];
+const CANAL_RESTO = 'presencial';
+
 /*
  * Consulta liviana por tienda: venta del día en curso.
  *  1. Toma las ventas de HOY (no anuladas).
@@ -14,6 +21,13 @@ function construirConsulta() {
   const extra = filtroExtra ? `AND (${filtroExtra})` : '';
   const pc = colPc || '0';
   const hora = colHora ? `LTRIM(RTRIM(${colHora}))` : colFecha;
+  const { colMesa } = config;
+  // Suma y cuenta por canal (solo si está configurada la columna de mesa)
+  const porCanal = colMesa ? CANALES.map((c) => `,
+         SUM(CASE WHEN d.mesa BETWEEN ${Number(c.desde)} AND ${Number(c.hasta)} THEN 1 ELSE 0 END) AS documentos_${c.clave},
+         ISNULL(SUM(CASE WHEN d.mesa BETWEEN ${Number(c.desde)} AND ${Number(c.hasta)} THEN d.total ELSE 0 END), 0) AS total_${c.clave}`).join('') : '';
+  const columnasCanal = colMesa ? CANALES.map((c) => `, g.documentos_${c.clave}, g.total_${c.clave}`).join('') : '';
+  const mesa = colMesa ? `, ${colMesa} AS mesa` : '';
 
   return `
 SET NOCOUNT ON;
@@ -21,14 +35,14 @@ DECLARE @hoy DATETIME = CAST(CAST(GETDATE() AS DATE) AS DATETIME);
 DECLARE @manana DATETIME = DATEADD(DAY, 1, @hoy);
 DECLARE @ayer DATETIME = DATEADD(DAY, -1, @hoy);
 
-SELECT g.pc, g.z, g.documentos, g.total, g.ultimaVenta
+SELECT g.pc, g.z, g.documentos, g.total, g.ultimaVenta${columnasCanal}
 FROM (
   SELECT d.pc, d.z, COUNT(*) AS documentos,
-         ISNULL(SUM(d.total), 0) AS total, MAX(d.hora) AS ultimaVenta
+         ISNULL(SUM(d.total), 0) AS total, MAX(d.hora) AS ultimaVenta${porCanal}
   FROM (
     SELECT v.*, MAX(v.z) OVER (PARTITION BY v.pc) AS zActual
     FROM (
-      SELECT ${pc} AS pc, ${colZ} AS z, ${colTotal} AS total, ${hora} AS hora
+      SELECT ${pc} AS pc, ${colZ} AS z, ${colTotal} AS total, ${hora} AS hora${mesa}
       FROM ${tabla} WITH (NOLOCK)
       WHERE ${colFecha} >= @hoy AND ${colFecha} < @manana ${extra}
     ) v
@@ -49,9 +63,28 @@ SELECT CONVERT(VARCHAR(10), @hoy, 23) AS fechaTienda;
 // Convierte las filas de la consulta (una por PC) en el resumen de la tienda
 function resumir(filas, info) {
   const r = { fecha: info?.fechaTienda || null, totalDia: 0, documentosDia: 0, ultimaVenta: null };
+  const conCanales = !!config.colMesa;
+  if (conCanales) {
+    r.canales = {};
+    for (const c of [...CANALES.map((x) => x.clave), CANAL_RESTO]) r.canales[c] = { total: 0, documentos: 0 };
+  }
   for (const f of filas) {
-    r.totalDia += Number(f.total) || 0;
-    r.documentosDia += Number(f.documentos) || 0;
+    const total = Number(f.total) || 0;
+    const docs = Number(f.documentos) || 0;
+    r.totalDia += total;
+    r.documentosDia += docs;
+    if (conCanales) {
+      let totalOtros = 0, docsOtros = 0;
+      for (const c of CANALES) {
+        const t = Number(f[`total_${c.clave}`]) || 0;
+        const n = Number(f[`documentos_${c.clave}`]) || 0;
+        r.canales[c.clave].total += t;
+        r.canales[c.clave].documentos += n;
+        totalOtros += t; docsOtros += n;
+      }
+      r.canales[CANAL_RESTO].total += total - totalOtros;
+      r.canales[CANAL_RESTO].documentos += docs - docsOtros;
+    }
     // Hora "HH:MM:SS" (texto) o fecha completa, según la configuración
     const uv = f.ultimaVenta instanceof Date ? f.ultimaVenta.toISOString() : (f.ultimaVenta || null);
     if (uv && (!r.ultimaVenta || uv > r.ultimaVenta)) r.ultimaVenta = uv;

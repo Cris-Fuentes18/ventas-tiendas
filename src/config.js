@@ -34,6 +34,7 @@ const config = {
   // Opcionales: dejar vacío si la tabla no tiene esas columnas
   colPc: env('COL_PC', '') ? identificador(env('COL_PC'), 'COL_PC') : '',
   colHora: env('COL_HORA', '') ? identificador(env('COL_HORA'), 'COL_HORA') : '',
+  colMesa: env('COL_MESA', '') ? identificador(env('COL_MESA'), 'COL_MESA') : '',
   filtroExtra: env('FILTRO_EXTRA', ''),
 };
 

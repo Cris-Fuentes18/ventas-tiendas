@@ -11,10 +11,19 @@ async function consultarDemo(tienda) {
     return { id: tienda.id, nombre: tienda.nombre, host: `10.10.${idx}.10`, ok: false, error: 'Failed to connect to 10.10.9.10:1433 in 15000ms', consultado: new Date().toISOString(), ms: 15000 };
   }
   const dia = Math.round(300000 + Math.random() * 1500000);
+  const delivery = Math.round(dia * (0.1 + Math.random() * 0.2));
+  const kiosko = idx % 4 === 0 ? 0 : Math.round(dia * (0.1 + Math.random() * 0.25));
+  const presencial = dia - delivery - kiosko;
+  const docs = (m) => Math.round(m / 9000);
   return {
     id: tienda.id, nombre: tienda.nombre, host: `10.10.${idx}.10`, ok: true,
     fecha: new Date().toLocaleDateString('sv-SE'),
-    totalDia: dia, documentosDia: Math.round(dia / 9000),
+    totalDia: dia, documentosDia: docs(delivery) + docs(kiosko) + docs(presencial),
+    canales: {
+      delivery: { total: delivery, documentos: docs(delivery) },
+      kiosko: { total: kiosko, documentos: docs(kiosko) },
+      presencial: { total: presencial, documentos: docs(presencial) },
+    },
     ultimaVenta: new Date(Date.now() - Math.random() * 40 * 60000).toISOString(),
     consultado: new Date().toISOString(), ms: Math.round(100 + Math.random() * 400),
   };

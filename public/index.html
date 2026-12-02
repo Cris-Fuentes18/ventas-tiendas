@@ -63,13 +63,19 @@
 </header>
 <main>
   <section class="kpis">
-    <div class="kpi"><div class="etq">Venta del día</div><div class="val" id="kTotal">–</div><div class="sub" id="kDocs"></div></div>
+    <div class="kpi"><div class="etq" id="kTitulo">Venta del día</div><div class="val" id="kTotal">–</div><div class="sub" id="kDocs"></div></div>
     <div class="kpi"><div class="etq">Tiendas</div><div class="val" id="kTiendas">–</div><div class="sub" id="kTiendasSub"></div></div>
   </section>
 
   <div class="barra">
     <input id="buscar" type="search" placeholder="Buscar tienda…">
     <select id="marca"></select>
+    <select id="canal">
+      <option value="">Todos los canales</option>
+      <option value="presencial">Caja presencial</option>
+      <option value="kiosko">Kiosko</option>
+      <option value="delivery">Delivery</option>
+    </select>
     <select id="orden">
       <option value="nombre">Ordenar por nombre</option>
       <option value="totalDia">Mayor venta</option>
@@ -126,7 +132,16 @@
     }
   }
 
+  // Venta y documentos de una tienda según el canal elegido (vacío = todos)
+  function ventaDe(t, canal) {
+    if (t.totalDia === undefined) return null;
+    if (!canal) return { total: t.totalDia, documentos: t.documentosDia };
+    return t.canales?.[canal] || null; // null si la tienda no trae detalle por canal
+  }
+
   function pintar() {
+    const canal = document.getElementById('canal').value;
+    const nombreCanal = document.getElementById('canal').selectedOptions[0].text;
     // El filtro de marca afecta tanto a los totales como a la tabla
     const marca = document.getElementById('marca').value;
     const tiendas = (datos.tiendas || []).filter((t) => !marca || marcaDe(t.nombre) === marca);
@@ -135,11 +150,12 @@
       ? `Actualizado ${new Date(datos.actualizado).toLocaleString('es-CL')} · se consulta cada ${datos.intervaloMinutos} min${datos.enCurso ? ' · actualizando…' : ''}`
       : 'Primera consulta en curso…';
 
-    const conDatos = tiendas.filter((t) => t.totalDia !== undefined);
-    const suma = (k) => conDatos.reduce((a, t) => a + (t[k] || 0), 0);
+    const ventas = tiendas.map((t) => ventaDe(t, canal)).filter(Boolean);
+    const suma = (k) => ventas.reduce((a, v) => a + (v[k] || 0), 0);
+    document.getElementById('kTitulo').textContent = canal ? `Venta del día · ${nombreCanal}` : 'Venta del día';
     const errores = tiendas.filter((t) => !t.ok).length;
-    document.getElementById('kTotal').textContent = clp.format(suma('totalDia'));
-    document.getElementById('kDocs').textContent = `${num.format(suma('documentosDia'))} documentos`;
+    document.getElementById('kTotal').textContent = clp.format(suma('total'));
+    document.getElementById('kDocs').textContent = `${num.format(suma('documentos'))} documentos`;
     document.getElementById('kTiendas').textContent = `${tiendas.length - errores} / ${tiendas.length}`;
     document.getElementById('kTiendasSub').textContent = errores ? `${errores} sin conexión en la última consulta` : 'Todas respondieron';
 
@@ -148,7 +164,7 @@
     const lista = tiendas
       .filter((t) => !filtro || `${t.nombre} ${t.id}`.toLowerCase().includes(filtro))
       .sort((a, b) => {
-        if (orden === 'totalDia') return (b.totalDia || 0) - (a.totalDia || 0);
+        if (orden === 'totalDia') return (ventaDe(b, canal)?.total || 0) - (ventaDe(a, canal)?.total || 0);
         if (orden === 'estado') return (a.ok - b.ok) || a.nombre.localeCompare(b.nombre);
         return a.nombre.localeCompare(b.nombre);
       });
@@ -157,15 +173,16 @@
     if (!lista.length) { tbody.innerHTML = '<tr><td colspan="5" class="vacio">Sin tiendas para mostrar</td></tr>'; return; }
 
     tbody.innerHTML = lista.map((t) => {
-      const tiene = t.totalDia !== undefined;
+      const v = ventaDe(t, canal);
+      const tiene = !!v;
       let estado;
       if (t.ok) estado = `<span class="estado ok">OK</span>`;
       else if (t.desactualizado) estado = `<span class="estado viejo" title="${esc(t.error)}">Sin conexión · dato de las ${hora(t.consultadoOk || t.consultado)}</span>`;
       else estado = `<span class="estado err" title="${esc(t.error)}">Sin conexión</span>`;
       return `<tr>
         <td class="nombre" data-etq="Tienda">${esc(t.nombre)} <span class="detalle">${esc(t.id)}</span></td>
-        <td class="num" data-etq="Venta del día"><strong>${tiene ? clp.format(t.totalDia) : '–'}</strong></td>
-        <td class="num" data-etq="Docs">${tiene ? num.format(t.documentosDia) : '–'}</td>
+        <td class="num" data-etq="Venta del día"><strong>${tiene ? clp.format(v.total) : '–'}</strong></td>
+        <td class="num" data-etq="Docs">${tiene ? num.format(v.documentos) : '–'}</td>
         <td data-etq="Última venta">${tiene ? hora(t.ultimaVenta) : '–'}</td>
         <td data-etq="Estado">${estado}</td>
       </tr>`;
@@ -175,6 +192,7 @@
   document.getElementById('buscar').addEventListener('input', () => datos && pintar());
   document.getElementById('orden').addEventListener('change', () => datos && pintar());
   document.getElementById('marca').addEventListener('change', () => datos && pintar());
+  document.getElementById('canal').addEventListener('change', () => datos && pintar());
   document.getElementById('recargar').addEventListener('click', cargar);
   cargar();
   setInterval(cargar, 60000);
