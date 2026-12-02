@@ -57,6 +57,9 @@
   .estado.err { background: var(--rojo); color: #fff; padding: 2px 8px; border-radius: 4px; }
   .estado.viejo { color: var(--aviso); }
   .detalle { font-size: 12px; color: var(--suave); }
+  .var { font-size: 12px; font-weight: 600; margin-left: 4px; }
+  .var.sube { color: var(--ok); }
+  .var.baja { color: var(--rojo-claro); }
   .vacio { padding: 40px; text-align: center; color: var(--suave); }
   @media (max-width: 720px) {
     header, main { padding-left: 14px; padding-right: 14px; }
@@ -78,6 +81,8 @@
 <main>
   <section class="kpis">
     <div class="kpi"><div class="etq" id="kTitulo">Venta del día</div><div class="val" id="kTotal">–</div><div class="sub" id="kDocs"></div></div>
+    <div class="kpi"><div class="etq">Venta del mes</div><div class="val" id="kMes">–</div><div class="sub" id="kMesSub"></div></div>
+    <div class="kpi"><div class="etq">Mismo día año anterior</div><div class="val" id="kAA">–</div><div class="sub" id="kAASub"></div></div>
     <div class="kpi"><div class="etq">Tiendas</div><div class="val" id="kTiendas">–</div><div class="sub" id="kTiendasSub"></div></div>
   </section>
 
@@ -109,11 +114,13 @@
         <th>Tienda</th>
         <th class="num">Venta del día</th>
         <th class="num">Docs</th>
+        <th class="num">Mismo día año ant.</th>
+        <th class="num">Venta del mes</th>
         <th>Última venta</th>
         <th>Estado</th>
       </tr>
     </thead>
-    <tbody id="filas"><tr><td colspan="5" class="vacio">Cargando…</td></tr></tbody>
+    <tbody id="filas"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
   </table>
 </main>
 
@@ -150,6 +157,15 @@
       document.getElementById('meta').textContent = 'No se pudo cargar la información (' + e.message + ')';
     }
   }
+
+  const pct = new Intl.NumberFormat('es-CL', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' });
+  // Variación de hoy contra el año anterior (ambos con todos los canales)
+  function variacion(hoy, aa) {
+    if (!aa) return '';
+    const v = hoy / aa - 1;
+    return `<span class="var ${v >= 0 ? 'sube' : 'baja'}">${pct.format(v)}</span>`;
+  }
+  const fechaCorta = (iso) => new Date(iso + 'T12:00').toLocaleDateString('es-CL', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 
   const casillasCanal = [...document.querySelectorAll('#canal input.op')];
 
@@ -189,6 +205,26 @@
     const errores = tiendas.filter((t) => !t.ok).length;
     document.getElementById('kTotal').textContent = clp.format(suma('total'));
     document.getElementById('kDocs').textContent = `${num.format(suma('documentos'))} documentos`;
+    // Mes y año anterior vienen del servidor central: siempre con todos los canales
+    const central = datos.central;
+    const conCentral = tiendas.filter((t) => t.diaAA !== undefined);
+    const notaCanal = canal ? ' · todos los canales' : '';
+    if (central?.vigente && conCentral.length) {
+      const conHoy = conCentral.filter((t) => t.totalDia !== undefined);
+      const mes = conHoy.reduce((a, t) => a + t.mesHastaAyer + t.totalDia, 0);
+      const aa = conCentral.reduce((a, t) => a + t.diaAA, 0);
+      const hoyComparable = conHoy.reduce((a, t) => a + t.totalDia, 0);
+      const aaComparable = conHoy.reduce((a, t) => a + t.diaAA, 0);
+      document.getElementById('kMes').textContent = clp.format(mes);
+      document.getElementById('kMesSub').textContent = `Desde el día 1, incluye hoy${notaCanal}`;
+      document.getElementById('kAA').textContent = clp.format(aa);
+      document.getElementById('kAASub').innerHTML = `${esc(fechaCorta(central.fechaAA))} · día completo · hoy vs año ant. ${variacion(hoyComparable, aaComparable) || '–'}${notaCanal}`;
+    } else {
+      ['kMes', 'kAA'].forEach((id) => (document.getElementById(id).textContent = '–'));
+      const msg = central?.enCurso ? 'Consultando servidor central…' : 'Sin datos del servidor central';
+      document.getElementById('kMesSub').textContent = msg;
+      document.getElementById('kAASub').textContent = msg;
+    }
     document.getElementById('kTiendas').textContent = `${tiendas.length - errores} / ${tiendas.length}`;
     document.getElementById('kTiendasSub').textContent = errores ? `${errores} sin conexión en la última consulta` : 'Todas respondieron';
 
@@ -203,7 +239,7 @@
       });
 
     const tbody = document.getElementById('filas');
-    if (!lista.length) { tbody.innerHTML = '<tr><td colspan="5" class="vacio">Sin tiendas para mostrar</td></tr>'; return; }
+    if (!lista.length) { tbody.innerHTML = '<tr><td colspan="7" class="vacio">Sin tiendas para mostrar</td></tr>'; return; }
 
     tbody.innerHTML = lista.map((t) => {
       const v = ventaDe(t, canal);
@@ -216,6 +252,8 @@
         <td class="nombre" data-etq="Tienda">${esc(t.nombre)} <span class="detalle">${esc(t.id)}</span></td>
         <td class="num" data-etq="Venta del día"><strong>${tiene ? clp.format(v.total) : '–'}</strong></td>
         <td class="num" data-etq="Docs">${tiene ? num.format(v.documentos) : '–'}</td>
+        <td class="num" data-etq="Mismo día año ant.">${t.diaAA !== undefined ? clp.format(t.diaAA) + (t.totalDia !== undefined ? variacion(t.totalDia, t.diaAA) : '') : '–'}</td>
+        <td class="num" data-etq="Venta del mes">${t.mesHastaAyer !== undefined && t.totalDia !== undefined ? clp.format(t.mesHastaAyer + t.totalDia) : '–'}</td>
         <td data-etq="Última venta">${tiene ? hora(t.ultimaVenta) : '–'}</td>
         <td data-etq="Estado">${estado}</td>
       </tr>`;

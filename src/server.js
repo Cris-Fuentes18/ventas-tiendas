@@ -2,6 +2,7 @@ const path = require('path');
 const express = require('express');
 const { config } = require('./config');
 const { recolectar, obtenerEstado } = require('./recolector');
+const { programarCentral, centralDeTienda, resumenCentral } = require('./central');
 
 const modoDemo = process.argv.includes('--demo');
 const app = express();
@@ -24,16 +25,25 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 // La página solo lee el último resultado guardado: no genera consultas a las tiendas
 app.get('/api/ventas', (req, res) => {
   const e = obtenerEstado();
-  res.json({ ...e, intervaloMinutos: config.intervaloMs / 60000, demo: modoDemo });
+  // Se agrega a cada tienda el dato del servidor central (mes hasta ayer y mismo día del año anterior)
+  const tiendas = e.tiendas.map((t) => {
+    const c = centralDeTienda(t);
+    return c ? { ...t, mesHastaAyer: c.mesHastaAyer, diaAA: c.diaAA } : t;
+  });
+  res.json({ ...e, tiendas, central: resumenCentral(), intervaloMinutos: config.intervaloMs / 60000, demo: modoDemo });
 });
 
-const opciones = modoDemo ? (() => {
-  const { tiendasDemo, consultarDemo } = require('./demo');
-  return { tiendas: tiendasDemo, consultar: consultarDemo };
-})() : {};
+const { opciones, opcionesCentral } = modoDemo ? (() => {
+  const { tiendasDemo, consultarDemo, centralesDemo, consultarCentralDemo } = require('./demo');
+  return {
+    opciones: { tiendas: tiendasDemo, consultar: consultarDemo },
+    opcionesCentral: { centrales: centralesDemo, consultar: consultarCentralDemo },
+  };
+})() : { opciones: {}, opcionesCentral: {} };
 
 app.listen(config.puerto, () => {
   console.log(`Ventas tiendas escuchando en http://localhost:${config.puerto}${modoDemo ? ' (MODO DEMO)' : ''}`);
   recolectar(opciones);
   setInterval(() => recolectar(opciones), config.intervaloMs);
+  programarCentral(opcionesCentral);
 });

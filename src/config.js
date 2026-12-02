@@ -36,6 +36,12 @@ const config = {
   colHora: env('COL_HORA', '') ? identificador(env('COL_HORA'), 'COL_HORA') : '',
   colMesa: env('COL_MESA', '') ? identificador(env('COL_MESA'), 'COL_MESA') : '',
   filtroExtra: env('FILTRO_EXTRA', ''),
+  // Servidores centrales (venta del mes y mismo día del año anterior)
+  colLocal: identificador(env('COL_LOCAL', 'local'), 'COL_LOCAL'),
+  tablaCentral: identificador(env('TABLA_CENTRAL', env('TABLA_VENTAS', 'dbo.emitidos')), 'TABLA_CENTRAL'),
+  centralTimeoutMs: Number(env('CENTRAL_TIMEOUT_SEGUNDOS', 120)) * 1000,
+  // fecha = misma fecha del año pasado; dia_semana = mismo día de la semana (hace 364 días)
+  aaModo: env('AA_MODO', 'fecha') === 'dia_semana' ? 'dia_semana' : 'fecha',
 };
 
 function cargarTiendas() {
@@ -47,4 +53,11 @@ function cargarTiendas() {
   return tiendas.filter((t) => t.activa !== false);
 }
 
-module.exports = { config, cargarTiendas };
+// Servidores centrales: opcional. Si no existe el archivo, no se muestran mes ni año anterior.
+function cargarCentrales() {
+  const archivo = path.join(__dirname, '..', 'config', 'centrales.json');
+  if (!fs.existsSync(archivo)) return [];
+  return JSON.parse(fs.readFileSync(archivo, 'utf8')).filter((c) => c.activo !== false && c.host);
+}
+
+module.exports = { config, cargarTiendas, cargarCentrales };

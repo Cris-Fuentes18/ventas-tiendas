@@ -38,14 +38,14 @@ async function consultarTienda(tienda) {
     const res = await pool.request().query(construirConsulta());
     const [filas, filasInfo] = res.recordsets;
     return {
-      id: tienda.id, nombre: tienda.nombre, host: tienda.host, ok: true,
+      id: tienda.id, nombre: tienda.nombre, host: tienda.host, central: tienda.central, ok: true,
       ...resumir(filas || [], filasInfo?.[0]),
       consultado: new Date().toISOString(),
       ms: Date.now() - inicio,
     };
   } catch (err) {
     return {
-      id: tienda.id, nombre: tienda.nombre, host: tienda.host, ok: false,
+      id: tienda.id, nombre: tienda.nombre, host: tienda.host, central: tienda.central, ok: false,
       error: err.message,
       consultado: new Date().toISOString(),
       ms: Date.now() - inicio,

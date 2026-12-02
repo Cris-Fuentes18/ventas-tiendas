@@ -1,6 +1,31 @@
 [
-  { "id": "T001", "nombre": "Tienda Providencia", "host": "10.10.1.10" },
-  { "id": "T002", "nombre": "Tienda Las Condes", "host": "10.10.2.10", "base": "otra_base" },
-  { "id": "T003", "nombre": "Tienda Concepción", "host": "10.10.3.10", "instancia": "SQLEXPRESS" },
-  { "id": "T004", "nombre": "Tienda Antofagasta", "host": "10.10.4.10", "usuario": "otro_usuario", "clave": "otra_clave", "activa": false }
+  {
+    "id": "T001",
+    "nombre": "Tienda Providencia",
+    "host": "10.10.1.10",
+    "central": "tarragona"
+  },
+  {
+    "id": "T002",
+    "nombre": "Tienda Las Condes",
+    "host": "10.10.2.10",
+    "base": "otra_base",
+    "central": "tarragona"
+  },
+  {
+    "id": "T003",
+    "nombre": "Tienda Concepción",
+    "host": "10.10.3.10",
+    "instancia": "SQLEXPRESS",
+    "central": "tarragona"
+  },
+  {
+    "id": "T004",
+    "nombre": "Tienda Antofagasta",
+    "host": "10.10.4.10",
+    "usuario": "otro_usuario",
+    "clave": "otra_clave",
+    "activa": false,
+    "central": "tarragona"
+  }
 ]

@@ -28,6 +28,16 @@ Se calculan según la columna `mesa` (`COL_MESA` en `.env`):
 
 Los rangos están en la lista `CANALES` al inicio de `src/consulta.js`. En la página, el filtro "Canales" es un desplegable estilo Excel: se marcan uno o más canales (ej: Caja presencial + Delivery) y los totales suman solo los marcados.
 
+### Venta del mes y mismo día del año anterior
+
+Se obtienen de los **servidores centrales** (`dbo.emitidos` consolidado), uno para Tarragona y otro para Elemental / Pollo Stop / BiMarca:
+
+- Se consultan **una vez al día** (al iniciar y luego cada 30 min se revisa si cambió el día o hubo error), porque el central es lento. El resultado se guarda en `data/central.json`.
+- **Venta del mes** = venta desde el día 1 hasta ayer (central) + venta de hoy (tiendas).
+- **Mismo día año anterior** = venta del día completo. Con `AA_MODO=fecha` es la misma fecha; con `AA_MODO=dia_semana` es el mismo día de la semana (hace 364 días).
+- Estas dos cifras son siempre con **todos los canales** (el filtro de canal no las afecta); el filtro de marca sí.
+- Cada tienda indica su servidor central con el campo `"central"` en `config/tiendas.json`, y se cruza por el código de local (`COL_LOCAL`). Las IPs y credenciales de los centrales van en `config/centrales.json` (copiar desde `config/centrales.example.json`).
+
 ## Requisitos
 
 - Node.js 18 o superior.
@@ -55,6 +65,7 @@ cp config/tiendas.example.json config/tiendas.json
 | `puerto` | no | Si es distinto de `SQL_PUERTO` |
 | `instancia` | no | Instancia con nombre (ej: `SQLEXPRESS`) |
 | `base`, `usuario`, `clave` | no | Si son distintos de los de `.env` |
+| `central` | no | `tarragona` o `juan-batlle`: servidor central para mes y año anterior |
 | `activa` | no | `false` para no consultarla |
 
 > `.env` y `config/tiendas.json` están en `.gitignore`: **las claves e IPs no se suben a GitHub**.
@@ -91,6 +102,7 @@ El equipo donde corre debe tener la VPN a las tiendas. Para dar una URL pública
 src/config.js       Lee .env y config/tiendas.json
 src/consulta.js     SQL por tienda y cálculo Z del día / madrugada
 src/recolector.js   Consulta las tiendas en paralelo y guarda el resultado
+src/central.js      Consulta los servidores centrales (mes y año anterior) una vez al día
 src/server.js       Servidor web + API /api/ventas
 src/demo.js         Datos simulados para npm run demo
 public/index.html   Pantalla de Operaciones

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "tarragona",
+    "nombre": "Central Tarragona",
+    "host": "IP_SERVIDOR_TARRAGONA",
+    "base": "NOMBRE_BASE",
+    "usuario": "USUARIO_LECTURA",
+    "clave": "CLAVE"
+  },
+  {
+    "id": "juan-batlle",
+    "nombre": "Central Elemental / Pollo Stop / BiMarca",
+    "host": "IP_SERVIDOR_ELE_PS",
+    "base": "NOMBRE_BASE",
+    "usuario": "USUARIO_LECTURA",
+    "clave": "CLAVE"
+  }
+]

@@ -2,13 +2,14 @@
 const NOMBRES = ['PASEO PROVIDENCIA', 'ARAUCO MAIPU', 'PORTAL ÑUÑOA', 'ELE MALL CURICO', 'ELE PASEO CHILOE',
   'PS CURICO', 'PS PORTAL TEMUCO', 'BI LA PINTANA', 'TERMINAL TEMUCO', 'LIDER LA SERENA', 'EL LLANO', 'PASEO RANCAGUA'];
 
-const tiendasDemo = NOMBRES.map((n, i) => ({ id: `T${String(i + 1).padStart(3, '0')}`, nombre: n }));
+const centralDe = (n) => (/^(ELE|PS|BI) /.test(n) ? 'juan-batlle' : 'tarragona');
+const tiendasDemo = NOMBRES.map((n, i) => ({ id: `T${String(i + 1).padStart(3, '0')}`, nombre: n, central: centralDe(n) }));
 
 async function consultarDemo(tienda) {
   await new Promise((r) => setTimeout(r, 50 + Math.random() * 200));
   const idx = Number(tienda.id.slice(1));
   if (idx === 9) {
-    return { id: tienda.id, nombre: tienda.nombre, host: `10.10.${idx}.10`, ok: false, error: 'Failed to connect to 10.10.9.10:1433 in 15000ms', consultado: new Date().toISOString(), ms: 15000 };
+    return { id: tienda.id, nombre: tienda.nombre, central: tienda.central, host: `10.10.${idx}.10`, ok: false, error: 'Failed to connect to 10.10.9.10:1433 in 15000ms', consultado: new Date().toISOString(), ms: 15000 };
   }
   const dia = Math.round(300000 + Math.random() * 1500000);
   const delivery = Math.round(dia * (0.1 + Math.random() * 0.2));
@@ -16,7 +17,7 @@ async function consultarDemo(tienda) {
   const presencial = dia - delivery - kiosko;
   const docs = (m) => Math.round(m / 9000);
   return {
-    id: tienda.id, nombre: tienda.nombre, host: `10.10.${idx}.10`, ok: true,
+    id: tienda.id, nombre: tienda.nombre, central: tienda.central, host: `10.10.${idx}.10`, ok: true,
     fecha: new Date().toLocaleDateString('sv-SE'),
     totalDia: dia, documentosDia: docs(delivery) + docs(kiosko) + docs(presencial),
     canales: {
@@ -29,4 +30,15 @@ async function consultarDemo(tienda) {
   };
 }
 
-module.exports = { tiendasDemo, consultarDemo };
+// Servidores centrales simulados: mes hasta ayer y mismo día del año anterior por local
+const centralesDemo = [{ id: 'tarragona' }, { id: 'juan-batlle' }];
+async function consultarCentralDemo(central, f) {
+  await new Promise((r) => setTimeout(r, 300));
+  const diasMes = Number(f.hoy.slice(8, 10)) - 1;
+  return tiendasDemo.filter((t) => t.central === central.id).flatMap((t) => [
+    { local: t.id, tipo: 'mes', total: Math.round(diasMes * (700000 + Math.random() * 900000)) },
+    { local: t.id, tipo: 'aa', total: Math.round(600000 + Math.random() * 1400000) },
+  ]);
+}
+
+module.exports = { tiendasDemo, consultarDemo, centralesDemo, consultarCentralDemo };
