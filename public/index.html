@@ -25,10 +25,15 @@
   .kpi .val { font-size: 28px; font-weight: 700; margin-top: 4px; color: var(--rojo); font-variant-numeric: tabular-nums; }
   .kpi .sub { font-size: 12px; color: var(--suave); margin-top: 2px; }
   .barra { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .barra input, .barra select, .barra button { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto); }
+  .barra input[type="search"], .barra select, .barra button { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); color: var(--texto); }
   .barra input::placeholder { color: var(--suave); }
-  .barra input:focus, .barra select:focus, .barra button:focus { outline: 2px solid var(--rojo); outline-offset: 1px; }
-  .barra input { flex: 1; min-width: 180px; }
+  .barra input[type="search"]:focus, .barra select:focus, .barra button:focus { outline: 2px solid var(--rojo); outline-offset: 1px; }
+  .barra input[type="search"] { flex: 1; min-width: 180px; }
+  .canales { display: flex; border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; }
+  .canales label { display: flex; align-items: center; gap: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; user-select: none; color: var(--suave); background: var(--panel); border-right: 1px solid var(--borde); }
+  .canales label:last-child { border-right: none; }
+  .canales input { accent-color: var(--rojo); margin: 0; }
+  .canales label:has(input:checked) { color: #fff; background: var(--panel2); }
   .barra button { cursor: pointer; background: var(--rojo); border-color: var(--rojo); color: #fff; font-weight: 600; }
   .barra button:hover { background: var(--rojo-claro); }
   table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; }
@@ -70,12 +75,11 @@
   <div class="barra">
     <input id="buscar" type="search" placeholder="Buscar tienda…">
     <select id="marca"></select>
-    <select id="canal">
-      <option value="">Todos los canales</option>
-      <option value="presencial">Caja presencial</option>
-      <option value="kiosko">Kiosko</option>
-      <option value="delivery">Delivery</option>
-    </select>
+    <div id="canal" class="canales" role="group" aria-label="Canales">
+      <label><input type="checkbox" value="presencial" checked> Caja presencial</label>
+      <label><input type="checkbox" value="kiosko" checked> Kiosko</label>
+      <label><input type="checkbox" value="delivery" checked> Delivery</label>
+    </div>
     <select id="orden">
       <option value="nombre">Ordenar por nombre</option>
       <option value="totalDia">Mayor venta</option>
@@ -132,16 +136,28 @@
     }
   }
 
-  // Venta y documentos de una tienda según el canal elegido (vacío = todos)
-  function ventaDe(t, canal) {
+  const casillasCanal = [...document.querySelectorAll('#canal input')];
+
+  // Canales marcados; null = todos (no hace falta sumar por canal)
+  function canalesElegidos() {
+    const marcados = casillasCanal.filter((c) => c.checked).map((c) => c.value);
+    return marcados.length === casillasCanal.length ? null : marcados;
+  }
+
+  // Venta y documentos de una tienda sumando los canales elegidos
+  function ventaDe(t, canales) {
     if (t.totalDia === undefined) return null;
-    if (!canal) return { total: t.totalDia, documentos: t.documentosDia };
-    return t.canales?.[canal] || null; // null si la tienda no trae detalle por canal
+    if (!canales) return { total: t.totalDia, documentos: t.documentosDia };
+    if (!t.canales) return null; // la tienda no trae detalle por canal
+    return canales.reduce((a, c) => ({
+      total: a.total + (t.canales[c]?.total || 0),
+      documentos: a.documentos + (t.canales[c]?.documentos || 0),
+    }), { total: 0, documentos: 0 });
   }
 
   function pintar() {
-    const canal = document.getElementById('canal').value;
-    const nombreCanal = document.getElementById('canal').selectedOptions[0].text;
+    const canal = canalesElegidos();
+    const nombreCanal = canal && casillasCanal.filter((c) => c.checked).map((c) => c.parentElement.textContent.trim()).join(' + ');
     // El filtro de marca afecta tanto a los totales como a la tabla
     const marca = document.getElementById('marca').value;
     const tiendas = (datos.tiendas || []).filter((t) => !marca || marcaDe(t.nombre) === marca);
@@ -192,7 +208,11 @@
   document.getElementById('buscar').addEventListener('input', () => datos && pintar());
   document.getElementById('orden').addEventListener('change', () => datos && pintar());
   document.getElementById('marca').addEventListener('change', () => datos && pintar());
-  document.getElementById('canal').addEventListener('change', () => datos && pintar());
+  // Debe quedar al menos un canal marcado
+  casillasCanal.forEach((c) => c.addEventListener('change', () => {
+    if (!casillasCanal.some((x) => x.checked)) c.checked = true;
+    if (datos) pintar();
+  }));
   document.getElementById('recargar').addEventListener('click', cargar);
   cargar();
   setInterval(cargar, 60000);
