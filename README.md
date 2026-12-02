@@ -38,6 +38,16 @@ Se obtienen de los **servidores centrales** (`dbo.emitidos` consolidado), uno pa
 - Estas dos cifras son siempre con **todos los canales** (el filtro de canal no las afecta); el filtro de marca sí.
 - Cada tienda indica su servidor central con el campo `"central"` en `config/tiendas.json`, y se cruza por el código de local (`COL_LOCAL`). Las IPs y credenciales de los centrales van en `config/centrales.json` (copiar desde `config/centrales.example.json`).
 
+### Días anteriores (calendario)
+
+Junto a los filtros hay un selector de fecha. **Hoy** muestra la venta en vivo de las tiendas; al elegir un **día anterior** se consulta ese día en los servidores centrales:
+
+- Una consulta por servidor central con: venta del día elegido por local y canal, venta del mes hasta ese día y venta del mismo día del año anterior.
+- Para días anteriores se usa la **fecha calendario** (como el mes y el año anterior); la lógica de "Z actual por PC" aplica solo a la venta en vivo de hoy.
+- El resultado se guarda en memoria por 1 hora: si otra persona pide el mismo día, no se vuelve a consultar.
+- La vista de un día anterior no se refresca sola. El botón **Hoy** vuelve a la venta en vivo.
+- Para probar la consulta en SSMS: `sql/consulta_dia_central.sql`.
+
 ## Requisitos
 
 - Node.js 18 o superior.
@@ -103,6 +113,7 @@ src/config.js       Lee .env y config/tiendas.json
 src/consulta.js     SQL por tienda y cálculo Z del día / madrugada
 src/recolector.js   Consulta las tiendas en paralelo y guarda el resultado
 src/central.js      Consulta los servidores centrales (mes y año anterior) una vez al día
+src/historico.js    Ventas de un día anterior desde los servidores centrales (calendario)
 src/server.js       Servidor web + API /api/ventas
 src/demo.js         Datos simulados para npm run demo
 public/index.html   Pantalla de Operaciones

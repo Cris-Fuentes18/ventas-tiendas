@@ -141,4 +141,4 @@ function resumenCentral() {
   return { ...resto, vigente: estado.fecha === fechas().hoy };
 }
 
-module.exports = { programarCentral, centralDeTienda, resumenCentral, construirConsultaCentral, fechas, recolectarCentral };
+module.exports = { programarCentral, centralDeTienda, resumenCentral, construirConsultaCentral, fechas, recolectarCentral, clave, sinGuiones };

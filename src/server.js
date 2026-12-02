@@ -3,6 +3,7 @@ const express = require('express');
 const { config } = require('./config');
 const { recolectar, obtenerEstado } = require('./recolector');
 const { programarCentral, centralDeTienda, resumenCentral } = require('./central');
+const { ventasDeDia } = require('./historico');
 
 const modoDemo = process.argv.includes('--demo');
 const app = express();
@@ -22,8 +23,18 @@ if (config.usuarioApp && config.claveApp) {
 
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// La página solo lee el último resultado guardado: no genera consultas a las tiendas
-app.get('/api/ventas', (req, res) => {
+// La página solo lee el último resultado guardado: no genera consultas a las tiendas.
+// Con ?fecha=AAAA-MM-DD (día anterior) se consulta ese día en los servidores centrales.
+app.get('/api/ventas', async (req, res) => {
+  const hoy = new Date().toLocaleDateString('sv-SE');
+  if (req.query.fecha && req.query.fecha !== hoy) {
+    try {
+      const dia = await ventasDeDia(String(req.query.fecha), opcionesHistorico);
+      return res.json({ ...dia, intervaloMinutos: config.intervaloMs / 60000, demo: modoDemo });
+    } catch (err) {
+      return res.status(err.status || 502).json({ error: err.message });
+    }
+  }
   const e = obtenerEstado();
   // Se agrega a cada tienda el dato del servidor central (mes hasta ayer y mismo día del año anterior)
   const tiendas = e.tiendas.map((t) => {
@@ -33,13 +44,14 @@ app.get('/api/ventas', (req, res) => {
   res.json({ ...e, tiendas, central: resumenCentral(), intervaloMinutos: config.intervaloMs / 60000, demo: modoDemo });
 });
 
-const { opciones, opcionesCentral } = modoDemo ? (() => {
-  const { tiendasDemo, consultarDemo, centralesDemo, consultarCentralDemo } = require('./demo');
+const { opciones, opcionesCentral, opcionesHistorico } = modoDemo ? (() => {
+  const { tiendasDemo, consultarDemo, centralesDemo, consultarCentralDemo, consultarCentralDiaDemo } = require('./demo');
   return {
     opciones: { tiendas: tiendasDemo, consultar: consultarDemo },
     opcionesCentral: { centrales: centralesDemo, consultar: consultarCentralDemo },
+    opcionesHistorico: { tiendas: tiendasDemo, centrales: centralesDemo, consultar: consultarCentralDiaDemo },
   };
-})() : { opciones: {}, opcionesCentral: {} };
+})() : { opciones: {}, opcionesCentral: {}, opcionesHistorico: {} };
 
 app.listen(config.puerto, () => {
   console.log(`Ventas tiendas escuchando en http://localhost:${config.puerto}${modoDemo ? ' (MODO DEMO)' : ''}`);

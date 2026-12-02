@@ -75,6 +75,16 @@
   .barra input[type="search"] { flex: 1; min-width: 180px; }
   #recargar { cursor: pointer; background: var(--acento); border-color: var(--acento); color: #111; font-weight: 600; }
   #recargar:hover { background: #fff; }
+  /* Selector de fecha (calendario) */
+  .fecha-ctl { display: flex; gap: 0; }
+  .fecha-ctl input[type="date"] { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--borde); border-radius: 6px 0 0 6px; background: var(--panel); color: var(--texto); }
+  .fecha-ctl input[type="date"]:focus { outline: 2px solid var(--acento); outline-offset: 1px; }
+  .fecha-ctl input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.8); cursor: pointer; }
+  .barra .fecha-ctl button { border-radius: 0 6px 6px 0; border-left: none; cursor: pointer; }
+  .barra .fecha-ctl button:hover { background: var(--panel2); }
+  .barra .fecha-ctl button.activo { color: var(--tenue); cursor: default; }
+  main.cargando .kpis, main.cargando .marcas, main.cargando .tabla { opacity: .45; transition: opacity .2s; pointer-events: none; }
+  .punto.hist { background: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, .15); }
   /* Filtro desplegable estilo Excel */
   .multi { position: relative; }
   .multi-btn { min-width: 210px; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; }
@@ -127,13 +137,13 @@
 <body>
 <header>
   <div>
-    <h1>Ventas del día por tienda <span id="demo" class="demo" hidden>DEMO</span></h1>
+    <h1><span id="titulo">Ventas del día por tienda</span> <span id="demo" class="demo" hidden>DEMO</span></h1>
     <div class="subtitulo">Tarragona · Elemental · Pollo Stop · BiMarca</div>
   </div>
   <div class="estado-conexion"><span class="punto" id="punto"></span><span id="meta">Cargando…</span></div>
 </header>
 
-<main>
+<main id="principal">
   <!-- Resumen por marca: al hacer clic se filtra la tabla por esa marca -->
   <section class="marcas" id="marcas"></section>
 
@@ -145,6 +155,10 @@
   </section>
 
   <div class="barra">
+    <div class="fecha-ctl" title="Elegir un día anterior (se consulta en los servidores centrales)">
+      <input id="fecha" type="date" aria-label="Fecha">
+      <button id="btnHoy" type="button">Hoy</button>
+    </div>
     <input id="buscar" type="search" placeholder="Buscar tienda…">
     <select id="marca"></select>
     <div id="canal" class="multi">
@@ -186,7 +200,7 @@
 
 <footer>
   <span>Fuente: POS de cada tienda (cada <span id="pieIntervalo">5</span> min) y servidores centrales (una vez al día)</span>
-  <span>Ventas Tiendas · v1.1</span>
+  <span>Ventas Tiendas · v1.2</span>
 </footer>
 
 <script>
@@ -216,14 +230,38 @@
     .concat(TODAS_MARCAS.map((m) => `<option value="${esc(m.nombre)}">${esc(m.nombre)}</option>`))
     .join('');
 
+  // Fecha elegida: hoy = venta en vivo de las tiendas; un día anterior = servidores centrales
+  const inputFecha = document.getElementById('fecha');
+  const hoyIso = () => new Date().toLocaleDateString('sv-SE');
+  const fechaLarga = (iso) => new Date(iso + 'T12:00').toLocaleDateString('es-CL', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+  inputFecha.value = hoyIso();
+  inputFecha.max = hoyIso();
+  const esHistorico = () => inputFecha.value && inputFecha.value < hoyIso();
+  let solicitud = 0; // para descartar respuestas de una fecha que ya no está elegida
+
   async function cargar() {
+    const id = ++solicitud;
+    const historico = esHistorico();
+    const principal = document.getElementById('principal');
+    document.getElementById('btnHoy').classList.toggle('activo', !historico);
+    if (historico) {
+      principal.classList.add('cargando');
+      document.getElementById('punto').className = 'punto hist';
+      document.getElementById('meta').textContent = `Consultando ${fechaLarga(inputFecha.value)} en servidores centrales…`;
+    }
     try {
-      const r = await fetch('api/ventas', { cache: 'no-store' });
-      datos = await r.json();
+      const r = await fetch(historico ? `api/ventas?fecha=${inputFecha.value}` : 'api/ventas', { cache: 'no-store' });
+      const json = await r.json();
+      if (id !== solicitud) return;
+      if (!r.ok) throw new Error(json.error || r.statusText);
+      datos = json;
       pintar();
     } catch (e) {
+      if (id !== solicitud) return;
       document.getElementById('punto').className = 'punto error';
       document.getElementById('meta').textContent = 'No se pudo cargar la información (' + e.message + ')';
+    } finally {
+      if (id === solicitud) principal.classList.remove('cargando');
     }
   }
 
@@ -258,6 +296,11 @@
     const punto = document.getElementById('punto');
     const meta = document.getElementById('meta');
     document.getElementById('pieIntervalo').textContent = datos.intervaloMinutos;
+    if (datos.modo === 'historico') {
+      punto.className = 'punto hist';
+      meta.textContent = `Día anterior · ${fechaLarga(datos.fecha)} · servidores centrales · consultado ${hora(datos.actualizado)}`;
+      return;
+    }
     if (!datos.actualizado) { punto.className = 'punto'; meta.textContent = 'Primera consulta en curso…'; return; }
     const minutos = (Date.now() - new Date(datos.actualizado)) / 60000;
     const atrasado = minutos > datos.intervaloMinutos * 2 + 1;
@@ -299,7 +342,11 @@
 
     const ventas = tiendas.map((t) => ventaDe(t, canal)).filter(Boolean);
     const suma = (k) => ventas.reduce((a, v) => a + (v[k] || 0), 0);
-    document.getElementById('kTitulo').textContent = canal ? `Venta del día · ${nombreCanal}` : 'Venta del día';
+    const hist = datos.modo === 'historico';
+    document.getElementById('titulo').textContent = hist ? `Ventas por tienda · ${fechaLarga(datos.fecha)}` : 'Ventas del día por tienda';
+    const etiquetaDia = hist ? `Venta del ${fechaLarga(datos.fecha)}` : 'Venta del día';
+    document.getElementById('kTitulo').textContent = canal ? `${etiquetaDia} · ${nombreCanal}` : etiquetaDia;
+    document.querySelector('th.num').textContent = hist ? 'Venta ' + datos.fecha.split('-').reverse().slice(0, 2).join('-') : 'Venta del día';
     const errores = tiendas.filter((t) => !t.ok).length;
     document.getElementById('kTotal').textContent = clp.format(suma('total'));
     document.getElementById('kDocs').textContent = `${num.format(suma('documentos'))} documentos`;
@@ -314,9 +361,11 @@
       const hoyComparable = conHoy.reduce((a, t) => a + t.totalDia, 0);
       const aaComparable = conHoy.reduce((a, t) => a + t.diaAA, 0);
       document.getElementById('kMes').textContent = clp.format(mes);
-      document.getElementById('kMesSub').textContent = `Desde el día 1, incluye hoy${notaCanal}`;
+      document.getElementById('kMesSub').textContent = hist
+        ? `Del día 1 al ${datos.fecha.split('-').reverse().slice(0, 2).join('-')}, incluye ese día${notaCanal}`
+        : `Desde el día 1, incluye hoy${notaCanal}`;
       document.getElementById('kAA').textContent = clp.format(aa);
-      document.getElementById('kAASub').innerHTML = `${esc(fechaCorta(central.fechaAA))} · día completo · hoy ${variacion(hoyComparable, aaComparable) || '–'}${notaCanal}`;
+      document.getElementById('kAASub').innerHTML = `${esc(fechaCorta(central.fechaAA))} · día completo · ${hist ? 'día elegido' : 'hoy'} ${variacion(hoyComparable, aaComparable) || '–'}${notaCanal}`;
     } else {
       ['kMes', 'kAA'].forEach((id) => (document.getElementById(id).textContent = '–'));
       const msg = central?.enCurso ? 'Consultando servidor central…' : 'Sin datos del servidor central';
@@ -391,8 +440,18 @@
   selTodo.addEventListener('change', () => { casillasCanal.forEach((c) => (c.checked = selTodo.checked)); actualizarFiltroCanal(); });
   casillasCanal.forEach((c) => c.addEventListener('change', actualizarFiltroCanal));
   document.getElementById('recargar').addEventListener('click', cargar);
+  inputFecha.addEventListener('change', () => {
+    if (!inputFecha.value || inputFecha.value > hoyIso()) inputFecha.value = hoyIso();
+    cargar();
+  });
+  document.getElementById('btnHoy').addEventListener('click', () => {
+    if (!esHistorico()) return;
+    inputFecha.value = hoyIso();
+    cargar();
+  });
   cargar();
-  setInterval(cargar, 60000);
+  // Solo la vista de hoy se refresca sola (un día anterior no cambia)
+  setInterval(() => { if (!esHistorico()) cargar(); }, 60000);
   setInterval(() => datos && pintarConexion(), 30000);
 </script>
 </body>

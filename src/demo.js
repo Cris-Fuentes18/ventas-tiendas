@@ -41,4 +41,23 @@ async function consultarCentralDemo(central, f) {
   ]);
 }
 
-module.exports = { tiendasDemo, consultarDemo, centralesDemo, consultarCentralDemo };
+// Día anterior simulado (lo que devolvería el servidor central para esa fecha)
+async function consultarCentralDiaDemo(central, f) {
+  await new Promise((r) => setTimeout(r, 1200)); // simula una consulta lenta
+  const diasAntes = Number(f.hoy.slice(8, 10)) - 1;
+  const ts = tiendasDemo.filter((t) => t.central === central.id);
+  const dia = ts.map((t) => {
+    const total = Math.round(500000 + Math.random() * 1600000);
+    const delivery = Math.round(total * (0.1 + Math.random() * 0.2));
+    const kiosko = Math.round(total * (0.1 + Math.random() * 0.2));
+    return { local: t.id, documentos: Math.round(total / 9000), total, ultimaVenta: '23:4' + Math.floor(Math.random() * 10) + ':00',
+      documentos_delivery: Math.round(delivery / 9000), total_delivery: delivery, documentos_kiosko: Math.round(kiosko / 9000), total_kiosko: kiosko };
+  });
+  const otros = ts.flatMap((t) => [
+    { local: t.id, tipo: 'mes', total: Math.round(diasAntes * (700000 + Math.random() * 900000)) },
+    { local: t.id, tipo: 'aa', total: Math.round(600000 + Math.random() * 1400000) },
+  ]);
+  return { dia, otros };
+}
+
+module.exports = { tiendasDemo, consultarDemo, centralesDemo, consultarCentralDemo, consultarCentralDiaDemo };

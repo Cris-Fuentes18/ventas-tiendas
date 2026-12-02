@@ -92,4 +92,4 @@ function resumir(filas, info) {
   return r;
 }
 
-module.exports = { construirConsulta, resumir };
+module.exports = { construirConsulta, resumir, CANALES, CANAL_RESTO };
