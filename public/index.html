@@ -319,14 +319,17 @@
     const notaCanal = canal ? ' · todos los canales' : '';
     if (central?.vigente && conCentral.length) {
       const conHoy = conCentral.filter((t) => t.totalDia !== undefined);
-      const mes = conHoy.reduce((a, t) => a + t.mesHastaAyer + t.totalDia, 0);
+      // Mes = lo del central hasta ayer (todas las tiendas) + lo de hoy de las que ya respondieron
+      const mes = conCentral.reduce((a, t) => a + t.mesHastaAyer + (t.totalDia || 0), 0);
+      const pendientes = conCentral.length - conHoy.length;
+      const notaPend = !hist && pendientes ? ` · ${pendientes} ${pendientes === 1 ? 'tienda' : 'tiendas'} aún sin venta de hoy` : '';
       const aa = conCentral.reduce((a, t) => a + t.diaAA, 0);
       const hoyComparable = conHoy.reduce((a, t) => a + t.totalDia, 0);
       const aaComparable = conHoy.reduce((a, t) => a + t.diaAA, 0);
       document.getElementById('kMes').textContent = clp.format(mes);
       document.getElementById('kMesSub').textContent = hist
         ? `Del día 1 al ${datos.fecha.split('-').reverse().slice(0, 2).join('-')}, incluye ese día${notaCanal}`
-        : `Desde el día 1, incluye hoy${notaCanal}`;
+        : `Desde el día 1, incluye hoy${notaPend}${notaCanal}`;
       document.getElementById('kAA').textContent = clp.format(aa);
       document.getElementById('kAASub').innerHTML = `${esc(fechaCorta(central.fechaAA))} · día completo · ${hist ? 'día elegido' : 'hoy'} ${variacion(hoyComparable, aaComparable) || '–'}${notaCanal}`;
     } else {
@@ -363,7 +366,7 @@
         <td class="num" data-etq="Venta del día"><strong>${tiene ? clp.format(v.total) : '–'}</strong></td>
         <td class="num" data-etq="Docs">${tiene ? num.format(v.documentos) : '–'}</td>
         <td class="num" data-etq="Mismo día año ant.">${t.diaAA !== undefined ? clp.format(t.diaAA) + (t.totalDia !== undefined ? variacion(t.totalDia, t.diaAA) : '') : '–'}</td>
-        <td class="num" data-etq="Venta del mes">${t.mesHastaAyer !== undefined && t.totalDia !== undefined ? clp.format(t.mesHastaAyer + t.totalDia) : '–'}</td>
+        <td class="num" data-etq="Venta del mes">${t.mesHastaAyer === undefined ? '–' : t.totalDia !== undefined ? clp.format(t.mesHastaAyer + t.totalDia) : `<span class="detalle" title="Hasta ayer; falta la venta de hoy">${clp.format(t.mesHastaAyer)}*</span>`}</td>
         <td data-etq="Última venta">${tiene ? hora(t.ultimaVenta) : '–'}</td>
         <td data-etq="Estado">${estado}</td>
       </tr>`;
