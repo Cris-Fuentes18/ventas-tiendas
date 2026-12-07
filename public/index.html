@@ -30,7 +30,7 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: var(--fuente-texto); background: var(--fondo); color: var(--texto); min-height: 100vh; display: flex; flex-direction: column; }
-  h1, .kpi .etq, .kpi .val, .marca-card .val, th { font-family: var(--fuente-titulos); }
+  h1, .kpi .etq, .kpi .val, th { font-family: var(--fuente-titulos); }
 
   /* Encabezado con franja de colores de las tres marcas */
   header { background: #0b0c0f; position: relative; padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
@@ -46,19 +46,6 @@
   .punto.error { background: var(--baja); }
 
   main { padding: 22px 24px; max-width: 1240px; width: 100%; margin: 0 auto; flex: 1; }
-
-  /* Resumen por marca */
-  .marcas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
-  .marca-card { background: var(--panel); border: 1px solid var(--borde); border-top: 3px solid var(--color, var(--borde)); border-radius: 8px;
-    padding: 12px 16px; display: flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; }
-  .marca-card:hover { background: var(--panel2); }
-  .marca-card.activa { border-color: var(--color); box-shadow: inset 0 0 0 1px var(--color); background: var(--panel2); }
-  .marca-card:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
-  .marca-logo { width: 84px; height: 52px; flex: none; display: flex; align-items: center; justify-content: center; }
-  .marca-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  .marca-logo .texto-logo { font-family: var(--fuente-titulos); font-weight: 700; font-size: 18px; color: var(--color); }
-  .marca-card .val { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .marca-card .sub { font-size: 12px; color: var(--suave); margin-top: 2px; }
 
   /* Indicadores generales */
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; }
@@ -83,7 +70,7 @@
   .barra .fecha-ctl button { border-radius: 0 6px 6px 0; border-left: none; cursor: pointer; }
   .barra .fecha-ctl button:hover { background: var(--panel2); }
   .barra .fecha-ctl button.activo { color: var(--tenue); cursor: default; }
-  main.cargando .kpis, main.cargando .marcas, main.cargando .tabla { opacity: .45; transition: opacity .2s; pointer-events: none; }
+  main.cargando .kpis, main.cargando .tabla { opacity: .45; transition: opacity .2s; pointer-events: none; }
   .punto.hist { background: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, .15); }
   /* Filtro desplegable estilo Excel */
   .multi { position: relative; }
@@ -144,9 +131,6 @@
 </header>
 
 <main id="principal">
-  <!-- Resumen por marca: al hacer clic se filtra la tabla por esa marca -->
-  <section class="marcas" id="marcas"></section>
-
   <section class="kpis">
     <div class="kpi"><div class="etq" id="kTitulo">Venta del día</div><div class="val" id="kTotal">–</div><div class="sub" id="kDocs"></div></div>
     <div class="kpi"><div class="etq">Venta del mes</div><div class="val" id="kMes">–</div><div class="sub" id="kMesSub"></div></div>
@@ -308,26 +292,6 @@
     meta.textContent = `${atrasado ? 'Datos atrasados' : 'En línea'} · actualizado ${hora(datos.actualizado)}${datos.enCurso ? ' · actualizando…' : ''}`;
   }
 
-  // Tarjetas por marca (respetan el filtro de canal; la variación usa todos los canales)
-  function pintarMarcas(canal) {
-    const marcaSel = document.getElementById('marca').value;
-    const todas = datos.tiendas || [];
-    document.getElementById('marcas').innerHTML = TODAS_MARCAS.map((m) => {
-      const ts = todas.filter((t) => marcaDe(t.nombre) === m.nombre);
-      if (!ts.length) return '';
-      const venta = ts.map((t) => ventaDe(t, canal)).filter(Boolean).reduce((a, v) => a + v.total, 0);
-      const comparables = ts.filter((t) => t.totalDia !== undefined && t.diaAA !== undefined);
-      const hoyC = comparables.reduce((a, t) => a + t.totalDia, 0);
-      const aaC = comparables.reduce((a, t) => a + t.diaAA, 0);
-      const logo = m.logo ? `<img src="${m.logo}" alt="${esc(m.nombre)}">` : `<span class="texto-logo">${esc(m.nombre)}</span>`;
-      return `<button type="button" class="marca-card${marcaSel === m.nombre ? ' activa' : ''}" style="--color:${m.color}" data-marca="${esc(m.nombre)}" title="Filtrar por ${esc(m.nombre)}">
-        <span class="marca-logo">${logo}</span>
-        <span><div class="val">${clp.format(venta)}</div>
-        <div class="sub">${ts.length} ${ts.length === 1 ? 'tienda' : 'tiendas'}${aaC ? ' · vs año ant.' + variacion(hoyC, aaC) : ''}</div></span>
-      </button>`;
-    }).join('');
-  }
-
   function pintar() {
     const canal = canalesElegidos();
     const nombreCanal = canal && (canal.length
@@ -338,7 +302,6 @@
     const tiendas = (datos.tiendas || []).filter((t) => !marca || marcaDe(t.nombre) === marca);
     document.getElementById('demo').hidden = !datos.demo;
     pintarConexion();
-    pintarMarcas(canal);
 
     const ventas = tiendas.map((t) => ventaDe(t, canal)).filter(Boolean);
     const suma = (k) => ventas.reduce((a, v) => a + (v[k] || 0), 0);
@@ -410,14 +373,6 @@
   document.getElementById('buscar').addEventListener('input', () => datos && pintar());
   document.getElementById('orden').addEventListener('change', () => datos && pintar());
   document.getElementById('marca').addEventListener('change', () => datos && pintar());
-  // Clic en una tarjeta de marca: filtra por esa marca (otro clic quita el filtro)
-  document.getElementById('marcas').addEventListener('click', (e) => {
-    const card = e.target.closest('.marca-card');
-    if (!card) return;
-    const sel = document.getElementById('marca');
-    sel.value = sel.value === card.dataset.marca ? '' : card.dataset.marca;
-    if (datos) pintar();
-  });
   // Filtro de canales desplegable, como el de Excel
   const multi = document.getElementById('canal');
   const btnCanal = multi.querySelector('.multi-btn');
