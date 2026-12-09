@@ -118,6 +118,10 @@
   .var { font-size: 12.5px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
   .var.sube { color: var(--sube); }
   .var.baja { color: var(--baja); }
+  /* Participación: porcentaje con barra pequeña */
+  .part { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .part .barrita { width: 54px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .part .barrita span { display: block; height: 100%; background: var(--acento); border-radius: 3px; }
   .vacio { padding: 40px; text-align: center; color: var(--suave); }
 
   footer { border-top: 1px solid var(--borde); padding: 14px 24px; font-size: 12px; color: var(--tenue); display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between; }
@@ -183,6 +187,7 @@
     <select id="orden">
       <option value="nombre">Ordenar por nombre</option>
       <option value="totalDia">Mayor venta</option>
+      <option value="part">Mayor participación</option>
       <option value="estado">Con error primero</option>
     </select>
     <button id="recargar" type="button">Actualizar</button>
@@ -195,13 +200,14 @@
           <th>Tienda</th>
           <th class="num">Venta del día</th>
           <th class="num">Docs</th>
+          <th class="num" id="thPart">% Particip.</th>
           <th class="num">Mismo día año ant.</th>
           <th class="num">Venta del mes</th>
           <th>Última venta</th>
           <th>Estado</th>
         </tr>
       </thead>
-      <tbody id="filas"><tr><td colspan="7" class="vacio">Cargando…</td></tr></tbody>
+      <tbody id="filas"><tr><td colspan="8" class="vacio">Cargando…</td></tr></tbody>
     </table>
   </div>
 </main>
@@ -373,7 +379,22 @@
     document.querySelector('th.num').textContent = hist ? 'Venta ' + datos.fecha.split('-').reverse().slice(0, 2).join('-') : 'Venta del día';
     const errores = tiendas.filter((t) => !t.ok).length;
     document.getElementById('kTotal').textContent = clp.format(suma('total'));
-    document.getElementById('kDocs').textContent = `${num.format(suma('documentos'))} documentos`;
+    // Participación de los canales elegidos sobre la venta total de las mismas tiendas
+    const totalTodos = tiendas.reduce((a, t) => a + (t.totalDia || 0), 0);
+    const partTotal = canal && totalTodos ? ` · ${pct.format(suma('total') / totalTodos)} de la venta total` : '';
+    document.getElementById('kDocs').textContent = `${num.format(suma('documentos'))} documentos${partTotal}`;
+    // Columna de participación: con filtro de canal = % de esos canales dentro de cada tienda;
+    // con todos los canales = % de la tienda sobre la venta total mostrada
+    const thPart = document.getElementById('thPart');
+    thPart.textContent = canal ? '% de la tienda' : '% del total';
+    thPart.title = canal ? `Participación de ${nombreCanal} en la venta total de cada tienda`
+      : 'Participación de cada tienda en la venta total (según los filtros de marca)';
+    const partDe = (t) => {
+      const v = ventaDe(t, canal);
+      if (!v) return null;
+      const base = canal ? t.totalDia : suma('total');
+      return base ? v.total / base : null;
+    };
     // Mes y año anterior vienen del servidor central: siempre con todos los canales
     const central = datos.central;
     const conCentral = tiendas.filter((t) => t.diaAA !== undefined);
@@ -409,6 +430,7 @@
       .filter((t) => !filtro || `${t.nombre} ${t.id}`.toLowerCase().includes(filtro))
       .sort((a, b) => {
         if (orden === 'totalDia') return (ventaDe(b, canal)?.total || 0) - (ventaDe(a, canal)?.total || 0);
+        if (orden === 'part') return (partDe(b) ?? -1) - (partDe(a) ?? -1);
         if (orden === 'estado') return (a.ok - b.ok) || a.nombre.localeCompare(b.nombre);
         return a.nombre.localeCompare(b.nombre);
       });
@@ -416,12 +438,13 @@
     const tbody = document.getElementById('filas');
     if (!lista.length) {
       const msj = !hist && !datos.actualizado ? 'Consultando las tiendas, espera un momento…' : 'Sin tiendas para mostrar';
-      tbody.innerHTML = `<tr><td colspan="7" class="vacio">${msj}</td></tr>`; return;
+      tbody.innerHTML = `<tr><td colspan="8" class="vacio">${msj}</td></tr>`; return;
     }
 
     tbody.innerHTML = lista.map((t) => {
       const v = ventaDe(t, canal);
       const tiene = !!v;
+      const part = partDe(t);
       let estado;
       if (t.ok) estado = `<span class="estado ok">OK</span>`;
       else if (t.desactualizado) estado = `<span class="estado viejo" title="${esc(t.error)}">Sin conexión · dato de las ${hora(t.consultadoOk || t.consultado)}</span>`;
@@ -430,6 +453,8 @@
         <td class="nombre" data-etq="Tienda"><span class="punto-marca" style="--color:${marcaObj(t.nombre).color}" title="${esc(marcaDe(t.nombre))}"></span>${esc(t.nombre)} <span class="detalle">${esc(t.id)}</span></td>
         <td class="num" data-etq="Venta del día"><strong>${tiene ? clp.format(v.total) : '–'}</strong></td>
         <td class="num" data-etq="Docs">${tiene ? num.format(v.documentos) : '–'}</td>
+        <td class="num" data-etq="${canal ? '% de la tienda' : '% del total'}">${part === null ? '–'
+          : `<span class="part"><span class="barrita"><span style="width:${Math.min(100, part * 100).toFixed(1)}%"></span></span>${pct.format(part)}</span>`}</td>
         <td class="num" data-etq="Mismo día año ant.">${t.diaAA !== undefined ? clp.format(t.diaAA) + (t.totalDia !== undefined ? variacion(t.totalDia, t.diaAA) : '') : '–'}</td>
         <td class="num" data-etq="Venta del mes">${t.mesHastaAyer === undefined ? '–' : t.totalDia !== undefined ? clp.format(t.mesHastaAyer + t.totalDia) : `<span class="detalle" title="Hasta ayer; falta la venta de hoy">${clp.format(t.mesHastaAyer)}*</span>`}</td>
         <td data-etq="Última venta">${tiene ? hora(t.ultimaVenta) : '–'}</td>
