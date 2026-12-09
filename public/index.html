@@ -33,11 +33,25 @@
   h1, .kpi .etq, .kpi .val, th { font-family: var(--fuente-titulos); }
 
   /* Encabezado con franja de colores de las tres marcas */
-  header { background: #0b0c0f; position: relative; padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
+  header { background: #0b0c0f; position: sticky; top: 0; z-index: 30; padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
   header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
     background: linear-gradient(90deg, var(--tarragona) 0 33.3%, var(--elemental) 33.3% 66.6%, var(--pollostop) 66.6% 100%); }
   h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: .02em; }
   .subtitulo { font-size: 13px; color: var(--suave); margin-top: 2px; }
+  .marca-titulo { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .logos { height: 58px; width: auto; display: block; }
+  .titulos { border-left: 1px solid var(--borde); padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+  /* Aviso de consulta en la esquina superior derecha */
+  .consultando { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; font-family: var(--fuente-titulos); color: var(--texto);
+    background: var(--panel2); border: 1px solid var(--acento); border-radius: 8px; padding: 10px 18px; }
+  .consultando[hidden] { display: none; }
+  .consultando .sub { display: block; font-family: var(--fuente-texto); font-size: 13px; font-weight: 500; color: var(--suave); }
+  .spinner { width: 28px; height: 28px; flex: none; border: 4px solid rgba(255,255,255,.15); border-top-color: var(--acento); border-radius: 50%; animation: girar .8s linear infinite; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  .consultando.listo { border-color: var(--sube); color: var(--sube); }
+  .consultando.listo .spinner { animation: none; border-color: var(--sube); position: relative; }
+  .consultando.listo .spinner::after { content: ""; position: absolute; left: 7px; top: 2px; width: 7px; height: 13px; border: solid var(--sube); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.5s; } }
   .demo { background: var(--aviso); color: #000; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-left: 8px; letter-spacing: .04em; vertical-align: middle; }
   .estado-conexion { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--suave); }
   .punto { width: 9px; height: 9px; border-radius: 50%; background: var(--tenue); flex: none; }
@@ -88,7 +102,7 @@
   .tabla { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; }
   table { width: 100%; border-collapse: separate; border-spacing: 0; }
   th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--borde); font-size: 15px; }
-  th { position: sticky; top: 0; z-index: 5; background: var(--panel2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); font-weight: 700; }
+  th { position: sticky; top: var(--alto-header, 0px); z-index: 5; background: var(--panel2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); font-weight: 700; }
   th:first-child { border-top-left-radius: 8px; }
   th:last-child { border-top-right-radius: 8px; }
   tbody tr:hover td { background: var(--panel2); }
@@ -110,6 +124,10 @@
 
   @media (max-width: 720px) {
     header, main, footer { padding-left: 14px; padding-right: 14px; }
+    header { position: relative; }
+    .logos { height: 42px; }
+    .titulos { border-left: none; padding-left: 0; }
+    .consultando { font-size: 16px; width: 100%; }
     .tabla { background: transparent; border: none; }
     thead { display: none; }
     table, tbody, tr, td { display: block; width: 100%; }
@@ -123,11 +141,17 @@
 </head>
 <body>
 <header>
-  <div>
-    <h1><span id="titulo">Ventas del día por tienda</span> <span id="demo" class="demo" hidden>DEMO</span></h1>
-    <div class="subtitulo">Tarragona · Elemental · Pollo Stop · BiMarca</div>
+  <div class="marca-titulo">
+    <img class="logos" src="img/logos/marcas-juntas.png" alt="Tarragona, Elemental y Pollo Stop">
+    <div class="titulos">
+      <h1><span id="titulo">Ventas del día por tienda</span> <span id="demo" class="demo" hidden>DEMO</span></h1>
+      <div class="estado-conexion"><span class="punto" id="punto"></span><span id="meta">Cargando…</span></div>
+    </div>
   </div>
-  <div class="estado-conexion"><span class="punto" id="punto"></span><span id="meta">Cargando…</span></div>
+  <div class="consultando" id="aviso" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div><span id="avisoTxt">Consultando ventas…</span><span class="sub" id="avisoSub"></span></div>
+  </div>
 </header>
 
 <main id="principal">
@@ -223,9 +247,40 @@
   const esHistorico = () => inputFecha.value && inputFecha.value < hoyIso();
   let solicitud = 0; // para descartar respuestas de una fecha que ya no está elegida
 
-  async function cargar() {
+  // Aviso grande de consulta: aparece en la primera carga, al presionar Actualizar,
+  // al pedir un día anterior y mientras el servidor consulta las tiendas o el central.
+  // Las revisiones automáticas de cada minuto no lo muestran si no hay consulta en curso.
+  let pidiendo = null, estabaConsultando = true, tListo = null, tSondeo = null;
+  function avisoConsulta() {
+    const caja = document.getElementById('aviso');
+    const vivo = datos && datos.modo !== 'historico';
+    const tiendasEnCurso = !datos || (vivo && (!datos.actualizado || datos.enCurso));
+    const centralEnCurso = vivo && datos.central?.enCurso;
+    const consultando = !!pidiendo || tiendasEnCurso || centralEnCurso;
+    const txt = document.getElementById('avisoTxt'), sub = document.getElementById('avisoSub');
+    if (consultando) {
+      clearTimeout(tListo);
+      caja.hidden = false; caja.classList.remove('listo');
+      const p = datos && datos.progreso;
+      if (pidiendo === 'historico') { txt.textContent = `Consultando ${fechaLarga(inputFecha.value)}…`; sub.textContent = 'Servidores centrales'; }
+      else if (tiendasEnCurso) { txt.textContent = 'Consultando tiendas…'; sub.textContent = p && p.total ? `${p.hechas} de ${p.total} tiendas` : ''; }
+      else if (centralEnCurso) { txt.textContent = 'Consultando servidor central…'; sub.textContent = 'Venta del mes y año anterior'; }
+      else { txt.textContent = 'Cargando ventas…'; sub.textContent = ''; }
+    } else if (estabaConsultando) {
+      caja.hidden = false; caja.classList.add('listo');
+      txt.textContent = 'Ventas actualizadas'; sub.textContent = '';
+      tListo = setTimeout(() => { caja.hidden = true; }, 4000);
+    }
+    estabaConsultando = consultando;
+  }
+
+  async function cargar(manual = false) {
     const id = ++solicitud;
     const historico = esHistorico();
+    clearTimeout(tSondeo);
+    const vuelveAHoy = datos && datos.modo === 'historico' && !historico;
+    pidiendo = historico ? 'historico' : (manual === true || !datos || vuelveAHoy) ? 'vivo' : null;
+    avisoConsulta();
     const principal = document.getElementById('principal');
     document.getElementById('btnHoy').classList.toggle('activo', !historico);
     if (historico) {
@@ -245,7 +300,13 @@
       document.getElementById('punto').className = 'punto error';
       document.getElementById('meta').textContent = 'No se pudo cargar la información (' + e.message + ')';
     } finally {
-      if (id === solicitud) principal.classList.remove('cargando');
+      if (id === solicitud) {
+        principal.classList.remove('cargando');
+        pidiendo = null; avisoConsulta();
+        // Mientras el servidor consulta, se revisa cada 3 s para quitar el aviso apenas termine
+        const vivo = datos && datos.modo !== 'historico';
+        if (!historico && vivo && (!datos.actualizado || datos.enCurso || datos.central?.enCurso)) tSondeo = setTimeout(cargar, 3000);
+      }
     }
   }
 
@@ -339,7 +400,8 @@
       document.getElementById('kAASub').textContent = msg;
     }
     document.getElementById('kTiendas').textContent = `${tiendas.length - errores} / ${tiendas.length}`;
-    document.getElementById('kTiendasSub').textContent = errores ? `${errores} sin conexión en la última consulta` : 'Todas respondieron';
+    document.getElementById('kTiendasSub').textContent = !hist && !datos.actualizado ? 'Primera consulta en curso…'
+      : errores ? `${errores} sin conexión en la última consulta` : 'Todas respondieron';
 
     const filtro = document.getElementById('buscar').value.trim().toLowerCase();
     const orden = document.getElementById('orden').value;
@@ -352,7 +414,10 @@
       });
 
     const tbody = document.getElementById('filas');
-    if (!lista.length) { tbody.innerHTML = '<tr><td colspan="7" class="vacio">Sin tiendas para mostrar</td></tr>'; return; }
+    if (!lista.length) {
+      const msj = !hist && !datos.actualizado ? 'Consultando las tiendas, espera un momento…' : 'Sin tiendas para mostrar';
+      tbody.innerHTML = `<tr><td colspan="7" class="vacio">${msj}</td></tr>`; return;
+    }
 
     tbody.innerHTML = lista.map((t) => {
       const v = ventaDe(t, canal);
@@ -397,7 +462,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') abrirPanel(false); });
   selTodo.addEventListener('change', () => { casillasCanal.forEach((c) => (c.checked = selTodo.checked)); actualizarFiltroCanal(); });
   casillasCanal.forEach((c) => c.addEventListener('change', actualizarFiltroCanal));
-  document.getElementById('recargar').addEventListener('click', cargar);
+  document.getElementById('recargar').addEventListener('click', () => cargar(true));
   inputFecha.addEventListener('change', () => {
     if (!inputFecha.value || inputFecha.value > hoyIso()) inputFecha.value = hoyIso();
     cargar();
@@ -407,6 +472,11 @@
     inputFecha.value = hoyIso();
     cargar();
   });
+  // El encabezado queda fijo: la cabecera de la tabla se pega justo debajo de él
+  const ajustarHeader = () => document.documentElement.style.setProperty('--alto-header',
+    getComputedStyle(document.querySelector('header')).position === 'sticky' ? document.querySelector('header').offsetHeight + 'px' : '0px');
+  new ResizeObserver(ajustarHeader).observe(document.querySelector('header'));
+  window.addEventListener('resize', ajustarHeader);
   cargar();
   // Solo la vista de hoy se refresca sola (un día anterior no cambia)
   setInterval(() => { if (!esHistorico()) cargar(); }, 60000);

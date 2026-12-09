@@ -76,7 +76,13 @@ async function recolectar({ consultar = consultarTienda, tiendas: lista } = {}) 
     const tiendas = lista || cargarTiendas();
     // Se usa el host como clave porque hay códigos de local repetidos entre marcas
     const anteriores = new Map(estado.tiendas.map((t) => [t.host, t]));
-    const resultados = await enParalelo(tiendas, config.concurrencia, consultar);
+    // Avance de la consulta, para que la página muestre "x de y tiendas"
+    estado.progreso = { hechas: 0, total: tiendas.length };
+    const resultados = await enParalelo(tiendas, config.concurrencia, async (t) => {
+      const r = await consultar(t);
+      estado.progreso.hechas++;
+      return r;
+    });
 
     // Si una tienda falla, se mantiene su último dato bueno de HOY marcado como desactualizado
     const hoy = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD
@@ -99,6 +105,7 @@ async function recolectar({ consultar = consultarTienda, tiendas: lista } = {}) 
     console.error('Error en la recolección:', err.message);
   } finally {
     estado.enCurso = false;
+    delete estado.progreso;
   }
 }
 
