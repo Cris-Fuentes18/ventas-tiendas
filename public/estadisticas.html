@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estadísticas de ventas</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  /* Barras en azul (validado para fondo oscuro y daltonismo); el gris es la referencia del año anterior */
+  :root { --serie: #3987e5; --referencia: #7d8592; }
+  .barra .fecha-ctl { flex: none; }
+  .graficos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; transition: opacity .2s; }
+  main.cargando .graficos { opacity: .45; pointer-events: none; }
+  .columna { display: grid; gap: 14px; min-width: 0; }
+  .grafico { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 16px 18px; min-width: 0; }
+  .grafico h2 { font-family: var(--fuente-titulos); font-size: 17px; margin: 0; }
+  .grafico .nota { font-size: 13px; color: var(--suave); margin: 3px 0 14px; }
+  .grafico ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .fila .cab { display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; margin-bottom: 5px; }
+  .fila .nom { min-width: 0; overflow-wrap: anywhere; }
+  .fila .cifra { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fila .cifra small { font-size: 12.5px; font-weight: 500; color: var(--suave); margin-left: 6px; }
+  .fila .pista { height: 10px; border-left: 1px solid var(--borde); }
+  .fila .pista + .pista { margin-top: 2px; }
+  .fila .pista span { display: block; height: 100%; background: var(--color-barra, var(--serie)); border-radius: 0 4px 4px 0; }
+  .fila .sec { font-size: 12.5px; color: var(--suave); margin-top: 5px; font-variant-numeric: tabular-nums; }
+  .fila.fuera { opacity: .4; }
+  .var { font-weight: 600; white-space: nowrap; }
+  .var.sube { color: var(--sube); }
+  .var.baja { color: var(--baja); }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--suave); margin-bottom: 12px; }
+  .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .ver-mas { font: inherit; font-size: 14px; font-weight: 600; width: 100%; margin-top: 14px; padding: 10px; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel2); color: var(--texto); cursor: pointer; }
+  .ver-mas:hover { border-color: var(--acento); }
+  .ver-mas:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .ver-mas[hidden] { display: none; }
+  .sin-datos { color: var(--suave); font-size: 14px; padding: 14px 0; }
+  .punto-marca { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; background: var(--color); }
+  .detalle { font-size: 12px; color: var(--suave); }
+  @media (max-width: 860px) { .graficos { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 720px) {
+    .barra > * { flex: 1 1 100%; }
+    .barra .fecha-ctl { flex: 1 1 100%; }
+    .fecha-ctl input[type="date"] { flex: 1; min-width: 0; }
+    .barra .multi-btn { width: 100%; }
+    .grafico { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca-titulo">
+    <img class="logos" src="img/logos/marcas-juntas.png" alt="Tarragona, Elemental y Pollo Stop">
+    <div class="titulos">
+      <h1>Estadísticas de ventas <span id="demo" class="demo" hidden>DEMO</span></h1>
+      <div class="estado-conexion" role="status"><span class="punto" id="punto"></span><span id="meta">Cargando…</span></div>
+    </div>
+  </div>
+  <a class="ir" href="./">← Volver a ventas</a>
+</header>
+
+<main id="principal">
+  <div class="barra">
+    <div class="fecha-ctl" title="Elegir un día anterior (se consulta en los servidores centrales)">
+      <input id="fecha" type="date" aria-label="Fecha">
+      <button id="btnHoy" type="button">Hoy</button>
+    </div>
+    <select id="marca" aria-label="Marca"></select>
+    <div id="canal" class="multi">
+      <button type="button" class="multi-btn" aria-haspopup="true" aria-expanded="false">
+        <span class="texto">Canales: Todos</span><span class="flecha">▼</span>
+      </button>
+      <div class="multi-panel" hidden>
+        <label class="todos"><input type="checkbox" class="sel-todo" checked> (Seleccionar todo)</label>
+        <label><input type="checkbox" class="op" value="presencial" checked> Caja presencial</label>
+        <label><input type="checkbox" class="op" value="kiosko" checked> Kiosko</label>
+        <label><input type="checkbox" class="op" value="delivery" checked> Delivery</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="graficos">
+    <section class="grafico">
+      <h2>Tiendas con mayor venta</h2>
+      <p class="nota" id="notaTiendas"></p>
+      <ul id="gTiendas"></ul>
+      <button type="button" class="ver-mas" id="verMas" hidden></button>
+    </section>
+    <div class="columna">
+      <section class="grafico">
+        <h2 id="tituloAA">Hoy y mismo día del año anterior</h2>
+        <p class="nota" id="notaAA"></p>
+        <div class="leyenda"><span><i style="background:var(--serie)"></i><span id="leyendaDia">Hoy</span></span><span><i style="background:var(--referencia)"></i>Año anterior</span></div>
+        <ul id="gAA"></ul>
+      </section>
+      <section class="grafico">
+        <h2>Venta por canal</h2>
+        <p class="nota" id="notaCanal"></p>
+        <ul id="gCanal"></ul>
+      </section>
+      <section class="grafico">
+        <h2>Participación por marca</h2>
+        <p class="nota" id="notaMarca"></p>
+        <ul id="gMarca"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer><span>Usa los mismos datos de la página de ventas: no genera consultas adicionales a las tiendas</span></footer>
+
+<script src="comun.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const TOPE = 10; // tiendas visibles antes de "Ver todas"
+  let datos = null, verTodas = false, solicitud = 0, tSondeo = null;
+
+  // Filtros iniciales: los que venían elegidos en la página de ventas
+  const inputFecha = $('fecha');
+  const q = new URLSearchParams(location.search);
+  inputFecha.max = hoyIso();
+  inputFecha.value = /^\d{4}-\d{2}-\d{2}$/.test(q.get('fecha') || '') && q.get('fecha') < hoyIso() ? q.get('fecha') : hoyIso();
+  if (TODAS_MARCAS.some((m) => m.nombre === q.get('marca'))) $('marca').value = q.get('marca');
+  if (q.has('canales')) {
+    const pedidos = q.get('canales').split(',');
+    casillasCanal.forEach((c) => (c.checked = pedidos.includes(c.value)));
+    actualizarFiltroCanal();
+  }
+  const esHistorico = () => inputFecha.value < hoyIso();
+
+  async function cargar() {
+    const id = ++solicitud;
+    const historico = esHistorico();
+    clearTimeout(tSondeo);
+    $('btnHoy').classList.toggle('activo', !historico);
+    const cambiaDia = !datos || (datos.modo === 'historico' ? datos.fecha !== inputFecha.value : historico);
+    if (cambiaDia) {
+      $('principal').classList.add('cargando');
+      $('punto').className = 'punto';
+      $('meta').textContent = historico ? `Consultando ${fechaLarga(inputFecha.value)} en servidores centrales…` : 'Cargando ventas…';
+    }
+    let espera = 60000;
+    try {
+      const r = await fetch(historico ? `api/ventas?fecha=${inputFecha.value}` : 'api/ventas', { cache: 'no-store' });
+      const json = await r.json();
+      if (id !== solicitud) return;
+      if (!r.ok) throw new Error(json.error || r.statusText);
+      datos = json;
+      pintar();
+      $('principal').classList.remove('cargando');
+      if (!historico && (!datos.actualizado || datos.enCurso || datos.central?.enCurso)) espera = 3000;
+    } catch (e) {
+      if (id !== solicitud) return;
+      // Si falla, los gráficos del día anterior quedan atenuados para no confundirlos con el elegido
+      $('punto').className = 'punto error';
+      $('meta').textContent = 'No se pudo cargar la información (' + e.message + ')';
+    }
+    // Solo hoy se refresca solo: un día anterior no cambia
+    if (id === solicitud && !historico) tSondeo = setTimeout(cargar, espera);
+  }
+
+  const ancho = (v, max) => (max > 0 ? Math.max(0, (v / max) * 100).toFixed(2) : 0) + '%';
+  const pista = (v, max, color) => `<div class="pista" aria-hidden="true"><span style="width:${ancho(v, max)}${color ? `;--color-barra:${color}` : ''}"></span></div>`;
+  const fila = ({ nombre, cifra, barras, sec = '', fuera = false }) => `<li class="fila${fuera ? ' fuera' : ''}">
+    <div class="cab"><span class="nom">${nombre}</span><span class="cifra">${cifra}</span></div>${barras}${sec && `<div class="sec">${sec}</div>`}</li>`;
+  const vacio = (msj) => `<li class="sin-datos">${esc(msj)}</li>`;
+  const nombreMarca = (m) => `<span class="punto-marca" style="--color:${m.color}"></span>${esc(m.nombre)}`;
+  const sumar = (lista, f) => lista.reduce((a, x) => a + (f(x) || 0), 0);
+  const maximo = (lista, f) => Math.max(0, ...lista.map(f));
+
+  function pintar() {
+    const canal = canalesElegidos();
+    const marca = $('marca').value;
+    const hist = datos.modo === 'historico';
+    const todas = datos.tiendas || [];
+    const tiendas = todas.filter((t) => !marca || marcaDe(t.nombre) === marca);
+    const nombreCanal = !canal ? 'todos los canales'
+      : casillasCanal.filter((c) => c.checked).map((c) => c.parentElement.textContent.trim()).join(' + ') || 'ningún canal';
+    const dia = hist ? fechaLarga(datos.fecha) : 'Hoy';
+    const esperando = !hist && !datos.actualizado;
+    const sinDatos = esperando ? 'Consultando las tiendas, espera un momento…' : 'Sin datos para estos filtros';
+
+    $('demo').hidden = !datos.demo;
+    const atrasado = !hist && datos.actualizado && (Date.now() - new Date(datos.actualizado)) / 60000 > datos.intervaloMinutos * 2 + 1;
+    $('punto').className = 'punto ' + (hist ? 'hist' : esperando ? '' : atrasado ? 'atraso' : 'ok');
+    $('meta').textContent = hist ? `Día anterior · ${dia}` : esperando ? 'Primera consulta en curso…'
+      : `${atrasado ? 'Datos atrasados' : 'Hoy'} · actualizado ${hora(datos.actualizado)}`;
+
+    // 1. Ranking de tiendas
+    const ranking = tiendas.map((t) => ({ t, v: ventaDe(t, canal) })).filter((x) => x.v)
+      .sort((a, b) => b.v.total - a.v.total || a.t.nombre.localeCompare(b.t.nombre));
+    const sinVenta = tiendas.length - ranking.length;
+    $('notaTiendas').textContent = `${dia} · ${nombreCanal}${sinVenta && !esperando ? ` · ${sinVenta} ${sinVenta === 1 ? 'tienda' : 'tiendas'} sin dato` : ''}`;
+    const maxT = maximo(ranking, (x) => x.v.total);
+    $('gTiendas').innerHTML = (verTodas ? ranking : ranking.slice(0, TOPE)).map(({ t, v }) => fila({
+      nombre: `${nombreMarca({ nombre: t.nombre, color: marcaObj(t.nombre).color })} <span class="detalle">${esc(t.id)}</span>`,
+      cifra: clp.format(v.total), barras: pista(v.total, maxT),
+    })).join('') || vacio(sinDatos);
+    $('verMas').hidden = ranking.length <= TOPE;
+    $('verMas').textContent = verTodas ? `Ver solo las ${TOPE} primeras` : `Ver todas (${ranking.length})`;
+
+    // 2. Día elegido y mismo día del año anterior, por marca (solo tiendas con ambos datos)
+    const comparables = tiendas.filter((t) => t.totalDia !== undefined && t.diaAA !== undefined);
+    const porMarca = TODAS_MARCAS.map((m) => {
+      const ts = comparables.filter((t) => marcaDe(t.nombre) === m.nombre);
+      return { m, n: ts.length, dia: sumar(ts, (t) => t.totalDia), aa: sumar(ts, (t) => t.diaAA) };
+    }).filter((x) => x.n);
+    const hayCentral = datos.central?.vigente && porMarca.length;
+    $('tituloAA').textContent = hist ? 'Día elegido y mismo día del año anterior' : 'Hoy y mismo día del año anterior';
+    $('leyendaDia').textContent = hist ? dia : 'Hoy, hasta ahora';
+    const fuera = tiendas.length - comparables.length;
+    $('notaAA').textContent = !hayCentral ? '' : `${fechaLarga(datos.central.fechaAA)}, día completo · todos los canales`
+      + (fuera ? ` · no incluye ${fuera} ${fuera === 1 ? 'tienda' : 'tiendas'} sin dato` : '');
+    const maxAA = maximo(porMarca, (x) => Math.max(x.dia, x.aa));
+    $('gAA').innerHTML = hayCentral ? porMarca.map((x) => {
+      const v = x.aa > 0 ? x.dia / x.aa - 1 : null;
+      return fila({
+        nombre: nombreMarca(x.m), cifra: clp.format(x.dia),
+        barras: pista(x.dia, maxAA) + pista(x.aa, maxAA, 'var(--referencia)'),
+        sec: `Año anterior: ${clp.format(x.aa)}${v === null ? '' : ` · <span class="var ${v >= 0 ? 'sube' : 'baja'}">${v >= 0 ? '▲' : '▼'} ${pct.format(Math.abs(v))}</span>`}`,
+      });
+    }).join('') : vacio(esperando ? sinDatos : datos.central?.enCurso ? 'Consultando servidor central…' : 'Sin datos del servidor central');
+
+    // 3. Venta por canal: se muestran los tres; los no elegidos quedan atenuados
+    const conCanal = tiendas.filter((t) => t.totalDia !== undefined && t.canales);
+    const canales = casillasCanal.map((c) => ({
+      nombre: c.parentElement.textContent.trim(), elegido: c.checked,
+      total: sumar(conCanal, (t) => t.canales[c.value]?.total),
+    }));
+    const totalCanales = sumar(canales, (c) => c.total);
+    const maxC = maximo(canales, (c) => c.total);
+    $('notaCanal').textContent = `${dia} · ${marca || 'todas las marcas'}`;
+    $('gCanal').innerHTML = conCanal.length ? canales.map((c) => fila({
+      nombre: esc(c.nombre), fuera: !c.elegido, barras: pista(c.total, maxC),
+      cifra: `${clp.format(c.total)}<small>${totalCanales ? pct.format(c.total / totalCanales) : '–'}</small>`,
+    })).join('') : vacio(sinDatos);
+
+    // 4. Participación por marca: sobre la venta de todas las marcas; las no elegidas quedan atenuadas
+    const marcas = TODAS_MARCAS.map((m) => {
+      const ts = todas.filter((t) => marcaDe(t.nombre) === m.nombre);
+      return { m, n: ts.length, total: sumar(ts, (t) => ventaDe(t, canal)?.total) };
+    }).filter((x) => x.n).sort((a, b) => b.total - a.total);
+    const totalMarcas = sumar(marcas, (x) => x.total);
+    $('notaMarca').textContent = `${dia} · ${nombreCanal}`;
+    $('gMarca').innerHTML = totalMarcas ? marcas.map((x) => fila({
+      nombre: nombreMarca(x.m), fuera: !!marca && marca !== x.m.nombre,
+      barras: pista(x.total, totalMarcas), // ancho completo = 100 % de la venta
+      cifra: `${pct.format(x.total / totalMarcas)}<small>${clp.format(x.total)}</small>`,
+    })).join('') : vacio(sinDatos);
+  }
+
+  alCambiarCanal = () => { if (datos) pintar(); };
+  $('marca').addEventListener('change', () => { if (datos) pintar(); });
+  $('verMas').addEventListener('click', () => { verTodas = !verTodas; pintar(); });
+  inputFecha.addEventListener('change', () => {
+    if (!inputFecha.value || inputFecha.value > hoyIso()) inputFecha.value = hoyIso();
+    cargar();
+  });
+  $('btnHoy').addEventListener('click', () => { if (esHistorico()) { inputFecha.value = hoyIso(); cargar(); } });
+  cargar();
+</script>
+</body>
+</html>
