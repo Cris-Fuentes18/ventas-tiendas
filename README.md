@@ -117,6 +117,9 @@ src/historico.js    Ventas de un día anterior desde los servidores centrales (c
 src/server.js       Servidor web + API /api/ventas
 src/demo.js         Datos simulados para npm run demo
 public/index.html   Pantalla de Operaciones
+public/estadisticas.html  Gráficos (ranking, año anterior, canales y marcas); se abre desde "Ver estadísticas"
+public/comun.css    Estilos compartidos por ambas páginas
+public/comun.js     Lista de marcas, formatos y filtro de canales compartidos por ambas páginas
 public/img/logos/   Logos de las marcas con fondo transparente (versión normal y "-oscuro" para fondo negro)
 public/fonts/       Tipografía Barlow (OFL); aquí se agregan los archivos de Grota Sans si se tiene la licencia
 ```
